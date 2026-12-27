@@ -28,6 +28,9 @@ Hermes Agent nodes you already run. Your data never leaves your own server.
 
 ## 60-second tour
 
+Step-by-step demo script (what you see on screen + why no inbound port is
+involved at any moment): [`docs/DEMO.md`](docs/DEMO.md).
+
 ```
 Android / macOS  ──WebSocket──▶  gateway (127.0.0.1:8890)  ◀───  Hermes node (dials out)
                                  │
