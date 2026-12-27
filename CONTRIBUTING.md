@@ -29,3 +29,7 @@ Thanks for wanting to help. A few rules keep this codebase reviewable:
 - [ ] a test or a gate that fails before the change and passes after
 - [ ] docs updated when behaviour is user-visible
 - [ ] no real domain / IP / hostname / personal path added
+
+## Maintainers
+
+Maintainer onboarding and the code map live in [`docs/MAINTAINERS.md`](docs/MAINTAINERS.md).
