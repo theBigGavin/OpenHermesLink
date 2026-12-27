@@ -26,6 +26,8 @@ Hermes Agent nodes you already run. Your data never leaves your own server.
 | `miniapps/` | Mini-app runtime (WebView + bridge) for small in-chat apps. |
 | `ios/` | Early proof-of-concept; not a supported client yet. |
 
+![Demo — send a message, get a reply](docs/demo.gif)
+
 ## 60-second tour
 
 Step-by-step demo script (what you see on screen + why no inbound port is
