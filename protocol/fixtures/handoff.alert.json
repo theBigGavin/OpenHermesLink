@@ -1,0 +1,7 @@
+{
+  "models": {
+    "m1": "claude-opus"
+  },
+  "op": "handoff.alert",
+  "profile": "owner"
+}

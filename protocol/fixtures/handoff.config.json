@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "models": {
+    "m1": "claude-opus"
+  },
+  "op": "handoff.config"
+}

@@ -1,0 +1,10 @@
+{
+  "apps": [
+    {
+      "slug": "stockscan",
+      "title": "Stockscan"
+    }
+  ],
+  "node": "m1",
+  "op": "manifest"
+}

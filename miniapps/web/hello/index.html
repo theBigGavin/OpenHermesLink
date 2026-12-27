@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hello 小程序</title>
+<!--
+  《小程序开发指南》的最简示例（docs/MINIAPP-DEV-GUIDE.md）。
+
+  一个单文件网页：网关只下发 <web_apps_dir>/<slug>/index.html，不服务同目录的 css/js，
+  所以样式与脚本都内联在这一份里（同目录不引外链）。
+
+  数据一律走宿主注入的 window.hermeslink.request('/api/...')：由宿主带设备凭据，
+  页面自身不接触 token。在普通浏览器里打开时没有 SDK，就实话实说 —— 不假装能用。
+-->
+<style>
+  :root { --bg:#0b0f14; --fg:#e6edf3; --dim:#8b949e; --card:#151b23; --line:#232b35; --ok:#3fb950; --bad:#f85149; --accent:#58a6ff; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+    background: var(--bg); color: var(--fg);
+    font: 15px/1.5 -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  h1 { font-size: 20px; font-weight: 650; margin: 0 0 4px; }
+  .sub { font-size: 13px; color: var(--dim); margin-bottom: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .k { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-all; font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  button {
+    width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--fg); font-size: 15px;
+  }
+</style>
+</head>
+<body>
+<h1>Hello 小程序</h1>
+<div class="sub">Host-injected Bridge selftest — 五端同一份页面</div>
+
+<div class="card"><div class="k">ready()</div><pre id="ctx">…</pre></div>
+<div class="card"><div class="k">request('/api/v1/app-version')</div><pre id="req">…</pre></div>
+<div class="card"><div class="k">storage 往返</div><pre id="sto">…</pre></div>
+<button id="toast">点我 toast + close 自检</button>
+
+<script>
+(function () {
+  function show(id, ok, text) {
+    var el = document.getElementById(id);
+    el.className = ok ? 'ok' : 'bad';
+    el.textContent = text;
+  }
+  function fail(id, msg) { show(id, false, msg); }
+
+  // 没有 Bridge（普通浏览器打开）就别装了：这是"未在 App 内运行"，不是故障。
+  if (!window.hermeslink) {
+    ['ctx', 'req', 'sto'].forEach(function (id) { fail(id, '这个页面要在 HermesLink 应用里打开'); });
+    return;
+  }
+
+  window.hermeslink.ready().then(function (c) {
+    show('ctx', true, 'slug=' + c.slug + ' node=' + c.node + ' profile=' + c.profile +
+                      '\ntheme=' + c.theme + ' locale=' + c.locale +
+                      ' appVersion=' + c.appVersion + '(' + c.build + ')');
+  }).catch(function (e) { fail('ctx', 'ready() failed: ' + e.message); });
+
+  window.hermeslink.request('/api/v1/app-version').then(function (r) {
+    show('req', r.status === 200, 'HTTP ' + r.status + '  ' + String(r.body).slice(0, 160));
+  }).catch(function (e) { fail('req', 'request() failed: ' + e.message); });
+
+  var KEY = 'hello.hits';
+  window.hermeslink.storage.get(KEY).then(function (v) {
+    var n = (parseInt(v.value, 10) || 0) + 1;
+    return window.hermeslink.storage.set(KEY, String(n)).then(function () {
+      show('sto', true, '第 ' + n + ' 次打开（重进页面还在）');
+    });
+  }).catch(function (e) { fail('sto', 'storage failed: ' + e.message); });
+
+  document.getElementById('toast').addEventListener('click', function () {
+    window.hermeslink.toast('bridge ok');
+    window.hermeslink.close();
+  });
+})();
+</script>
+</body>
+</html>

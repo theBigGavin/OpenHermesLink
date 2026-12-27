@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HermesLink v0.4 原型 · 会话内时间与状态</title>
+<style>
+  /* 取自 app/.../ui/DesignTokens.kt（v0.2 设计系统，TokenNumbersTest 盯着它别漂）：
+     primary #3E6B35 / attention #B35C00 / danger #B3261E / live #2E6B5E，
+     半径 4·8·12·16，正文 15/22，行高 64。这里只加一个"画布"背景，其余颜色都能在代码里找到。 */
+  :root{
+    --surface:#fff; --container:#F4F6F3; --raised:#fff;
+    --ink:#1A1C1A; --muted:#5C615C; --hairline:#DDE3DB;
+    --primary:#3E6B35; --primary-container:#DFF5D2; --on-primary:#fff;
+    --attention:#B35C00; --danger:#B3261E; --live:#2E6B5E;
+    --r-control:4px; --r-field:8px; --r-card:12px; --r-sheet:16px;
+    --row:64px; --pad:16px;
+    --body:15px; --body-line:22px; --small:13px; --label:12px; --title:16px; --display:28px;
+    --canvas:#E9ECE7;
+    color-scheme: light;
+  }
+  [data-theme="dark"]{
+    --surface:#111311; --container:#1B1E1B; --raised:#232623;
+    --ink:#E2E3E0; --muted:#C0C6BF; --hairline:#2E332E;
+    --primary:#A6D38F; --primary-container:#2C4A24; --on-primary:#1A2E14;
+    --attention:#FFB77C; --danger:#F2B8B5; --live:#7BD8C4;
+    --canvas:#0B0D0B;
+  }
+  [data-density="compact"]{ --row:52px; --pad:12px; }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--canvas);color:var(--ink);
+    font-family:-apple-system,"SF Pro Text","Noto Sans SC",system-ui,sans-serif;
+    font-size:var(--body);line-height:var(--body-line);
+    -webkit-font-smoothing:antialiased;text-wrap:pretty}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 20px 64px}
+  header.top{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+  h1{font-size:var(--display);line-height:1.2;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:var(--small);max-width:62ch}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 22px}
+  .seg{display:inline-flex;background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-field);overflow:hidden}
+  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:var(--small);
+    padding:7px 12px;min-height:36px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--primary-container);color:var(--primary);font-weight:600}
+  .seg button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+
+  .stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start}
+  @media (max-width:980px){.stage{grid-template-columns:1fr}}
+  .phone{background:var(--surface);border:1px solid var(--hairline);border-radius:28px;contain:size;
+    box-shadow:0 10px 30px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column;height:720px;min-height:720px}
+  .caption{font-size:var(--label);color:var(--muted);margin:10px 2px 0;letter-spacing:.02em}
+  .caption b{color:var(--ink);font-weight:600}
+
+  .statusbar{display:flex;justify-content:space-between;padding:10px 18px 6px;font-size:11px;color:var(--muted)}
+  .appbar{display:flex;align-items:center;gap:10px;padding:8px 16px 12px}
+  .appbar .name{font-size:var(--title);font-weight:650}
+  .chip{font-size:var(--label);padding:3px 8px;border-radius:999px;background:var(--container);color:var(--muted)}
+  .chip.live{color:var(--live);background:color-mix(in oklab,var(--live) 14%,transparent)}
+  .chip.attn{color:var(--attention);background:color-mix(in oklab,var(--attention) 14%,transparent)}
+
+  .searchrow{padding:0 16px 10px}
+  .search{display:flex;align-items:center;gap:8px;background:var(--container);border-radius:var(--r-field);
+    padding:9px 12px;color:var(--muted);font-size:var(--small)}
+  .search input{border:0;background:transparent;color:var(--ink);font:inherit;width:100%;outline:none}
+  .search:focus-within{outline:2px solid var(--primary);outline-offset:1px}
+
+  .list{overflow:auto;flex:1}
+  .row{display:flex;gap:12px;align-items:center;min-height:var(--row);padding:10px 16px;cursor:pointer;
+    border-bottom:1px solid color-mix(in oklab,var(--hairline) 70%,transparent)}
+  .row:hover{background:var(--container)}
+  .row:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+  .row .dot{width:34px;height:34px;border-radius:50%;background:var(--primary-container);flex:0 0 auto}
+  .row .grow{flex:1;min-width:0}
+  .row .t{display:flex;justify-content:space-between;gap:8px;font-size:var(--body)}
+  .row .t .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .t .ts{color:var(--muted);font-size:var(--label);flex:0 0 auto}
+  .row .p{color:var(--muted);font-size:var(--small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{min-width:20px;height:20px;border-radius:10px;background:var(--primary);color:var(--on-primary);
+    font-size:11px;display:grid;place-items:center;padding:0 6px;flex:0 0 auto}
+
+  .thread{flex:1;overflow:auto;padding:6px 14px 10px;display:flex;flex-direction:column;gap:6px}
+  .daysep{align-self:center;font-size:var(--label);color:var(--muted);background:var(--container);
+    padding:3px 10px;border-radius:999px;margin:10px 0 4px}
+  .sync{align-self:stretch;display:flex;align-items:center;gap:8px;font-size:var(--label);color:var(--muted);
+    padding:6px 2px}
+  .bar{height:2px;background:var(--hairline);border-radius:2px;flex:1;overflow:hidden}
+  .bar i{display:block;height:100%;width:48%;background:var(--primary)}
+  .msg{max-width:78%;padding:9px 12px;border-radius:var(--r-card);font-size:var(--body);line-height:var(--body-line)}
+  .msg.them{background:var(--container);align-self:flex-start;border-bottom-left-radius:var(--r-control)}
+  .msg.me{background:var(--primary-container);color:var(--ink);align-self:flex-end;border-bottom-right-radius:var(--r-control)}
+  .msg .quote{border-left:2px solid var(--primary);padding-left:8px;margin-bottom:6px;color:var(--muted);font-size:var(--small)}
+  .meta{align-self:flex-end;display:flex;gap:6px;align-items:center;color:var(--muted);font-size:11px;margin:0 2px 2px}
+  .meta.them{align-self:flex-start}
+  .tick{letter-spacing:-2px}
+  .tick.read{color:var(--live)}
+  .pill{align-self:center;margin-top:auto;background:var(--primary);color:var(--on-primary);
+    border-radius:999px;font-size:var(--label);padding:5px 12px;border:0;cursor:pointer}
+  .pill:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .composer{display:flex;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--hairline)}
+  .composer .field{flex:1;background:var(--container);border-radius:var(--r-field);padding:9px 12px;
+    color:var(--muted);font-size:var(--small)}
+  .btn{border:0;background:var(--primary);color:var(--on-primary);border-radius:var(--r-field);
+    padding:9px 14px;font:inherit;font-size:var(--small);cursor:pointer;min-height:36px}
+  .btn.ghost{background:transparent;color:var(--primary);border:1px solid var(--hairline)}
+
+  .miniapp{flex:1;display:flex;flex-direction:column}
+  .webview{flex:1;background:var(--container);display:grid;place-items:center;padding:24px;text-align:center}
+  .webview .card{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-card);
+    padding:22px 18px;max-width:260px}
+  .webview h3{margin:0 0 6px;font-size:var(--title)}
+  .webview p{margin:0 0 14px;color:var(--muted);font-size:var(--small)}
+  .hidden{display:none !important}
+
+  .notes{margin-top:34px;display:grid;grid-template-columns:1.3fr 1fr;gap:20px}
+  @media (max-width:980px){.notes{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-card);padding:18px 20px}
+  .card h2{margin:0 0 10px;font-size:var(--title)}
+  .card ol,.card ul{margin:0;padding-left:18px;color:var(--muted);font-size:var(--small);line-height:1.7}
+  .card li b{color:var(--ink);font-weight:600}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;
+    background:var(--container);padding:1px 5px;border-radius:var(--r-control)}
+  .verdict{display:flex;gap:10px;align-items:baseline;margin-top:8px;font-size:var(--small);color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>会话内的时间与状态</h1>
+    <div class="sub">v0.4 原型 · 覆盖 UI-01 日期分隔 / UI-02 组末时间戳 / UI-03 送达已读 / UI-04 搜索 / UI-05 按可见范围已读 / UI-07 mini-app 两态。
+      颜色、半径、字号全部取自 <code>ui/DesignTokens.kt</code>，不是另起一套。</div>
+  </header>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="时间戳方案">
+      <button id="vA" aria-pressed="true">方案 A · 组末时间戳（建议）</button>
+      <button id="vB" aria-pressed="false">方案 B · 每条时间戳（现状）</button>
+    </div>
+    <div class="seg" role="group" aria-label="主题">
+      <button id="light" aria-pressed="true">浅色</button>
+      <button id="dark" aria-pressed="false">深色</button>
+    </div>
+    <div class="seg" role="group" aria-label="密度">
+      <button id="cozy" aria-pressed="true">常规</button>
+      <button id="compact" aria-pressed="false">紧凑</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <!-- 1. 会话列表 -->
+    <div>
+      <div class="phone" id="p1">
+        <div class="statusbar"><span>21:14</span><span>3G ▪ 78%</span></div>
+        <div class="appbar">
+          <span class="name">HermesLink</span>
+          <span class="chip live">直连</span>
+          <span class="spacer" style="flex:1"></span>
+          <span class="chip attn">2 待决定</span>
+        </div>
+        <div class="searchrow">
+          <label class="search">🔍<input id="q" placeholder="搜索会话或消息" aria-label="搜索会话或消息"></label>
+        </div>
+        <div class="list" id="rows">
+          <div class="row" data-name="default node-1" tabindex="0">
+            <div class="dot"></div>
+            <div class="grow">
+              <div class="t"><span class="nm">default · node-1</span><span class="ts">21:12</span></div>
+              <div class="p">⏳ Working — 87 min — iteration 108/150</div>
+            </div>
+            <div class="badge">3</div>
+          </div>
+          <div class="row" data-name="link-17" tabindex="0">
+            <div class="dot"></div>
+            <div class="grow">
+              <div class="t"><span class="nm">link-1793019470</span><span class="ts">20:57</span></div>
+              <div class="p">3 new messages · Tap to open</div>
+            </div>
+            <div class="badge">3</div>
+          </div>
+          <div class="row" data-name="syslog" tabindex="0">
+            <div class="dot"></div>
+            <div class="grow">
+              <div class="t"><span class="nm">syslog · node-1</span><span class="ts">13:49</span></div>
+              <div class="p">💾 Internal run log · Updated two skills</div>
+            </div>
+          </div>
+          <div class="row" data-name="shade-ro" tabindex="0">
+            <div class="dot"></div>
+            <div class="grow">
+              <div class="t"><span class="nm">shade-ro-1793</span><span class="ts">19:55</span></div>
+              <div class="p">Approve running this command?</div>
+            </div>
+            <div class="badge" style="background:var(--attention)">1</div>
+          </div>
+          <div class="row" data-name="wd" tabindex="0">
+            <div class="dot"></div>
+            <div class="grow">
+              <div class="t"><span class="nm">wd-1793026688</span><span class="ts">22:59</span></div>
+              <div class="p">withdraw seed 1793026688</div>
+            </div>
+          </div>
+        </div>
+        <div class="composer" style="border-top:1px solid var(--hairline)">
+          <span class="chip">Chats</span><span class="chip">Terminal</span>
+          <span class="chip">Mini apps</span><span class="chip">Settings</span>
+        </div>
+      </div>
+      <div class="caption"><b>1 · 会话列表</b> — 搜索入口常驻（UI-04）；未读徽标与「待决定」分开计数；点任意一行进入第 2 屏。</div>
+    </div>
+
+    <!-- 2. 会话 -->
+    <div>
+      <div class="phone" id="p2">
+        <div class="statusbar"><span>21:14</span><span>3G ▪ 78%</span></div>
+        <div class="appbar">
+          <span class="name">default</span><span class="chip live">node-1 · 在线</span>
+          <span style="flex:1"></span><span class="chip">⋯</span>
+        </div>
+        <div class="thread" id="thread">
+          <div class="sync"><span>正在同步历史</span><span class="bar"><i></i></span><span>12/25 页</span></div>
+
+          <div class="daysep">昨天</div>
+          <div class="msg them">第二轮的门禁跑完了吗？</div>
+          <div class="msg me">跑完了，65 绿 / 5 红，红的三类我已经分开。</div>
+          <div class="meta">21:02</div>
+
+          <div class="daysep">星期三 · 10月26日</div>
+          <div class="msg them">把附件那条也收一下。</div>
+          <div class="msg them">另外撤回窗口在设置里改了，已开的聊天不生效。</div>
+          <div class="meta them">21:08</div>
+
+          <div class="msg me"><div class="quote">另外撤回窗口在设置里改了…</div>这条我复现了，改读实时值。</div>
+          <div class="meta"><span class="tick read">✓✓</span><span>21:09</span></div>
+
+          <div class="msg me">附件那条今天没定性，明天第一条。</div>
+          <div class="meta"><span class="tick">✓</span><span>21:10</span></div>
+
+          <div class="msg me">发出去还没回执的那条。</div>
+          <div class="meta"><span class="tick" style="color:var(--muted)">⏱</span><span>21:11</span></div>
+
+          <button class="pill" id="tailPill">↓ 3 条新消息</button>
+        </div>
+        <div class="composer">
+          <span class="field">Message default</span>
+          <button class="btn">发送</button>
+        </div>
+      </div>
+      <div class="caption"><b>2 · 会话</b> — 跨天日期头（UI-01）；时间戳只在组末（UI-02）；✓ 已送达 / ✓✓ 已读 / ⏱ 排队（UI-03）；顶部同步进度（UI-06 的可见结果）。</div>
+    </div>
+
+    <!-- 3. mini-app 两态 -->
+    <div>
+      <div class="phone" id="p3">
+        <div class="statusbar"><span>21:14</span><span>3G ▪ 78%</span></div>
+        <div class="appbar"><span class="name">Mini app</span><span class="chip">deploy-board</span><span style="flex:1"></span><span class="chip">‹ 返回</span></div>
+        <div class="miniapp">
+          <div class="webview" id="mvErr">
+            <div class="card">
+              <h3>打不开这个小应用</h3>
+              <p>网络请求失败（离线或节点不可达）。页面内容没有缓存。</p>
+              <button class="btn" id="retry">重试</button>
+              <button class="btn ghost" id="backIn">返回上一页</button>
+            </div>
+          </div>
+          <div class="webview hidden" id="mvOk">
+            <div class="card">
+              <h3>已加载</h3>
+              <p>返回键先走页内 history（UI-07）：<code>back → history.back()</code>，到底了才退出小应用。</p>
+              <button class="btn ghost" id="failAgain">模拟断网</button>
+            </div>
+          </div>
+        </div>
+        <div class="composer"><span class="field">webview: history 2 / 3</span><button class="btn ghost" id="hdrBack">返回</button></div>
+      </div>
+      <div class="caption"><b>3 · mini-app</b> — 失败有可读原因与「重试」（UI-07）；返回优先级：页内 history → 退出。</div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="card">
+      <h2>这张原型在请你拍板的三件事</h2>
+      <ol>
+        <li><b>时间戳口径</b>：方案 A（组末一条，默认）还是方案 B（每条都带）。选 A 后门禁断言变成「同组内时间戳出现 1 次」。</li>
+        <li><b>状态位语义</b>：✓ 已送达、✓✓ 已读、⏱ 排队三态。需要网关加 <code>messages.delivered_at</code>，这是 UI-1.3 的开工前提。</li>
+        <li><b>已读口径</b>：按可见范围标（当前是「进会话即全标」）。改完后未读数字会变小得更慢。</li>
+      </ol>
+      <div class="verdict"><span class="chip live">可度量</span><span>三件事各自对应一条门禁断言，见 <code>docs/ux-backlog.json</code> 的 acceptance 字段。</span></div>
+    </div>
+    <div class="card">
+      <h2>范围与边界</h2>
+      <ul>
+        <li>只覆盖 UI-1 / UI-2 的<b>可见结果</b>与 mini-app 两态；终端、多窗口、生物识别不在原型里，用读数验收。</li>
+        <li>文案是草稿，不是最终 copy；英文 locale 的文案在 UI-3 的 i18n 收口里一起补。</li>
+        <li>交互是原型级：点列表行进会话、搜索可输入、mini-app 可重试/断网。</li>
+      </ul>
+      <div class="verdict"><span class="chip">下一步</span><span>拍板后我把它拆成 UI-1 的四条 story，按 <code>docs/plan-v0.4.json</code> 的顺序开工。</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const $ = (s, r = document) => r.querySelector(s);
+
+  // 主题 / 密度
+  function toggle(btnOn, btnOff, fn) {
+    btnOn.addEventListener('click', () => {
+      btnOn.setAttribute('aria-pressed', 'true'); btnOff.setAttribute('aria-pressed', 'false'); fn();
+    });
+  }
+  toggle($('#dark'), $('#light'), () => root.dataset.theme = 'dark');
+  toggle($('#light'), $('#dark'), () => root.dataset.theme = 'light');
+  toggle($('#compact'), $('#cozy'), () => root.dataset.density = 'compact');
+  toggle($('#cozy'), $('#compact'), () => root.dataset.density = 'cozy');
+
+  // 方案 A/B：B 把每条消息的 meta 都显示出来（现状），A 只在组末显示
+  const thread = $('#thread');
+  function applyVariant(v) {
+    const metas = [...thread.querySelectorAll('.meta')];
+    if (v === 'B') {
+      metas.forEach((m, i) => { if (!m.dataset.injected) {
+        const clone = m.cloneNode(true); clone.dataset.injected = '1';
+        clone.style.opacity = '.55'; m.after(clone);
+      }});
+    } else {
+      thread.querySelectorAll('.meta[data-injected]').forEach(n => n.remove());
+    }
+  }
+  $('#vA').addEventListener('click', () => {
+    $('#vA').setAttribute('aria-pressed','true'); $('#vB').setAttribute('aria-pressed','false');
+    applyVariant('A');
+  });
+  $('#vB').addEventListener('click', () => {
+    $('#vB').setAttribute('aria-pressed','true'); $('#vA').setAttribute('aria-pressed','false');
+    applyVariant('B');
+  });
+
+  // 列表搜索
+  $('#q').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    for (const row of document.querySelectorAll('#rows .row')) {
+      row.classList.toggle('hidden', !!q && !row.dataset.name.toLowerCase().includes(q));
+    }
+  });
+  // 点行进会话（原型内滚动到第 2 屏）
+  document.querySelectorAll('#rows .row').forEach(r => {
+    r.addEventListener('click', () => $('#p2').scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    r.addEventListener('keydown', e => { if (e.key === 'Enter') r.click(); });
+  });
+
+  // 尾部 pill：跳到尾部并消失
+  $('#tailPill').addEventListener('click', () => {
+    thread.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' });
+    $('#tailPill').remove();
+  });
+
+  // mini-app：错误 → 重试 → 已加载 → 模拟断网
+  const err = $('#mvErr'), ok = $('#mvOk');
+  $('#retry').addEventListener('click', () => { err.classList.add('hidden'); ok.classList.remove('hidden'); });
+  $('#failAgain').addEventListener('click', () => { ok.classList.add('hidden'); err.classList.remove('hidden'); });
+  $('#backIn').addEventListener('click', () => alert('原型：有 history 时先 history.back()，到底才退出小应用。'));
+  $('#hdrBack').addEventListener('click', () => { ok.classList.add('hidden'); err.classList.remove('hidden'); });
+</script>
+</body>
+</html>

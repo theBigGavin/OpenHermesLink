@@ -1,0 +1,14 @@
+{
+  "app/src/main/java/cd/hermes/hermeslink/ApprovalCards.kt": 15,
+  "app/src/main/java/cd/hermes/hermeslink/ChatScreen.kt": 9,
+  "app/src/main/java/cd/hermes/hermeslink/ContactsScreen.kt": 5,
+  "app/src/main/java/cd/hermes/hermeslink/DebugHud.kt": 8,
+  "app/src/main/java/cd/hermes/hermeslink/ImageViewer.kt": 2,
+  "app/src/main/java/cd/hermes/hermeslink/MarkdownUi.kt": 11,
+  "app/src/main/java/cd/hermes/hermeslink/MiniAppGrid.kt": 5,
+  "app/src/main/java/cd/hermes/hermeslink/MiniApps.kt": 6,
+  "app/src/main/java/cd/hermes/hermeslink/SettingsScreen.kt": 5,
+  "app/src/main/java/cd/hermes/hermeslink/TerminalScreen.kt": 5,
+  "app/src/main/java/cd/hermes/hermeslink/ui/OutboxBubble.kt": 2,
+  "app/src/main/java/cd/hermes/hermeslink/ui/QuoteHeader.kt": 2
+}

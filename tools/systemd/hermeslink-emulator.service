@@ -1,0 +1,21 @@
+[Unit]
+Description=HermesLink Android emulator (AVD hl34, headless, for gw/tests gates)
+Documentation=file:///home/user/hermes_space/hermeslink/AGENTS.md
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=ANDROID_SDK_ROOT=%h/android-sdk
+Environment=ANDROID_HOME=%h/android-sdk
+Environment=ANDROID_AVD_HOME=%h/.android/avd
+ExecStart=%h/android-sdk/emulator/emulator -avd hl34 -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect -memory 3072 -cores 4
+Restart=on-failure
+RestartSec=5
+# The emulator holds ~4 GB and lives for hours. Started from inside a background tool call it inherits
+# that worker's cgroup and gets OOM-killed under it (twice: 02:30 and 05:35 on 2026-10-26, both
+# `oom_memcg=…/hermes-worker-proc_*.scope`, qemu anon-rss ~4.0 GB). As a user service it has its own
+# budget and survives the sweep that uses it.
+MemoryMax=6G
+
+[Install]
+WantedBy=default.target

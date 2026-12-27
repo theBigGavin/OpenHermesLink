@@ -1,0 +1,49 @@
+{
+  "_comment": "样例。真实文件在 ~/.hermes_space/node-access.json（600，不进 git），用 tools/nodes.py 读。",
+  "hermes-nodes": [
+    {
+      "node": "node-1",
+      "type": "local",
+      "sshuser": "hermes",
+      "connecttype": "local",
+      "hostname": "node-1"
+    },
+    {
+      "node": "devbox",
+      "type": "remote",
+      "sshuser": "gavin",
+      "connecttype": "frp",
+      "hostname": "L16P",
+      "frp": { "visitor": "devbox-ssh-visitor", "host": "127.0.0.1", "port": 6012 }
+    },
+    {
+      "node": "node-3",
+      "type": "remote",
+      "sshuser": "gavin",
+      "connecttype": "frp",
+      "hostname": "gavin-Surface-Pro-3",
+      "frp": { "visitor": "node-3-ssh-visitor", "host": "127.0.0.1", "port": 6011 }
+    },
+    {
+      "node": "m4",
+      "type": "remote",
+      "sshuser": "guowei",
+      "connecttype": "frp",
+      "hostname": "guoweideMacBook-Pro.local",
+      "frp": { "visitor": "m4-ssh-visitor", "host": "127.0.0.1", "port": 6010 }
+    },
+    {
+      "node": "m1",
+      "type": "remote",
+      "sshuser": "gavin",
+      "connecttype": "frp",
+      "hostname": "gavindeMacBook-Pro.local",
+      "frp": { "visitor": "m1-ssh-visitor", "host": "127.0.0.1", "port": 6013 },
+      "alt": { "type": "tailscale", "host": "100.x.y.z" }
+    }
+  ],
+  "_meta": {
+    "frps": "47.121.184.75:7000",
+    "note": "四台远端都是 frpc 的 stcp visitor，绑在 127.0.0.1 的不同端口；用户名不统一（m4 = guowei，其余 = gavin）。"
+  }
+}

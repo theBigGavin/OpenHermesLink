@@ -1,0 +1,8 @@
+{
+  "op": "stop.ack",
+  "profile": "owner",
+  "stopped": true,
+  "target": {
+    "node": "m1"
+  }
+}

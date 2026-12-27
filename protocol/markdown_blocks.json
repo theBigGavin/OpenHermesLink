@@ -1,0 +1,56 @@
+{
+  "$comment": "markdown 块树契约（M-429·阶段一）。这是**服务端一次解析**的产物形状，客户端只画不解析（消费见 M-430）。与 shared/src/main/kotlin/cd/hermes/hermeslink/Markdown.kt 的 sealed interface MdBlock 逐类型对齐：字段名、块顺序、混合任务表规则都以那一份为准，改这里要同时改生成端 gw/hermeslink_gateway/markdown_blocks.py 与判据 gw/tests/markdown_blocks_test.py。",
+  "version": 1,
+  "alignment": {
+    "source_of_truth": "shared/src/main/kotlin/cd/hermes/hermeslink/Markdown.kt (MdBlock / MdSpan)",
+    "mirror_renderer": "gw/hermeslink_gateway/markdown.py (分享页 HTML，同一套正则)",
+    "producer": "gw/hermeslink_gateway/markdown_blocks.py (markdown_blocks.parse)",
+    "fixtures": "tools/markdown_fixtures/constructs.json (两端共用，服务端块树必须与它一致)"
+  },
+  "transport": {
+    "where": "message 帧 / Message 的 meta.blocks：只对 node（agent）方向、kind=message 的文本消息附加；用户自己发的消息逐字显示，不解析、不带块树。",
+    "why_meta": "meta 是 protocol.json 里既有的 any? 字段，不新增顶层字段、不改 protocol.json，于是 shared/ 与 macos/ 的生成代码（Protocol.kt / ProtocolGenerated.swift）零改动 —— 阶段一不碰两端（M-430 才消费）。持久化随 meta 一起落 messages.meta，历史/replay/分享页天然带上块树。",
+    "absent_is_old_behavior": "meta 为 null、meta 里没有 blocks、或 blocks 为空数组时，一律按老客户端行为：客户端回退本地解析器（M-430）。缺字段不是错误。",
+    "compat": "纯新增且可忽略：老客户端解析 meta 只读它认识的键（subkind/card_id/resolved_*/session_key/...），未知键 blocks 被忽略，不影响渲染；网关不改任何既有字段、不改 text。"
+  },
+  "cjk_width_unit": {
+    "rule": "每个码点 code > 0x2E80 计 2 单位，其余计 1 单位（与 Android MarkdownUi.kt 的 cellUnits 同口径）。",
+    "usage": "表格块 col_widths 给出每列自然宽度，**单位就是这里的 2/1 单位**，不做 dp 钳位（钳位是绘制端的事）。",
+    "dp_conversion": "(units * 6.2f).coerceIn(56.dp, 260.dp) —— 两端用同一公式把单位换算成自己的长度单位，于是逐列相等（这是 M-427 强一致判据可比的前提）。",
+    "columns": "列数 = max(header 长度, 各行长度)，与 MarkdownUi.kt:237 一致；缺格按 0 单位参与取最大，底数 1。"
+  },
+  "span": {
+    "$comment": "一行内联文本的一段，对应 Markdown.kt 的 MdSpan。false/null 字段省略。",
+    "fields": {
+      "text": "string, 必填：这一段显示的字面文本（link 时是可见文字，不是 href）",
+      "bold": "bool, 可选：**x** / __x__",
+      "italic": "bool, 可选：*x* / _x_",
+      "code": "bool, 可选：`x`",
+      "strike": "bool, 可选：~~x~~",
+      "link": "string, 可选：链接目标；裸 URL 时 href（www. 自动补 https://），[text](url) 时 url"
+    }
+  },
+  "block": {
+    "$comment": "块按源文出现顺序排列（parse 返回的顺序即渲染顺序）。每块必有 type。",
+    "kinds": {
+      "heading": "{ type, level: int(1-6), spans: Span[] }",
+      "paragraph": "{ type, spans: Span[] }",
+      "bullet": "{ type, items: { spans: Span[] }[] }",
+      "ordered": "{ type, items: { spans: Span[] }[] }",
+      "quote": "{ type, spans: Span[] }",
+      "code": "{ type, lang: string, code: string }",
+      "table": "{ type, header: Cell[], rows: Cell[][], col_widths: int[] }",
+      "task": "{ type, items: { spans: Span[], done: bool }[] }",
+      "image": "{ type, alt: string, url: string }",
+      "rule": "{ type }"
+    },
+    "notes": {
+      "paragraph_join": "连续普通行用单个空格连接后 trim（与 MdBlock 一致）；整段恰为一个 ![alt](url) 时落成 image 块。",
+      "quote_join": "连续 > 行去掉前导 > 后按 \\n 连接再 trim（与 MdBlock 一致；注意分享页 HTML 渲染用空格连接，两端以块树为准）。",
+      "task_mixed": "一个列表里出现任一 - [ ]/- [x] 时整段按 task 块：先按出现顺序放任务项，再按出现顺序把普通项以 done=false 追加（与 Markdown.kt/markdown.py 同规则，不拆成两块）。",
+      "code_lang": "围栏首行的语言标签（trim 后）；空则 lang=\"\"。code 为行内容按 \\n 连接、去掉尾部换行。",
+      "image_only_http": "image 块的 url 由网关产出时不做 scheme 限定（块树描述解析结果）；绘制端仍按既有策略限制 http(s)（分享页 markdown.py 已做）。",
+      "table_cell": "Cell = { spans: Span[] }；单元格纯文本 = 各 span.text 连接，col_widths 即由此算得。"
+    }
+  }
+}

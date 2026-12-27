@@ -1,0 +1,5 @@
+{
+  "label": "允许",
+  "op": "card.choice",
+  "value": "yes"
+}

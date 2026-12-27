@@ -1,0 +1,70 @@
+{
+ "iteration": "it-20261101-2047-0.7.30",
+ "version_target": "0.7.30",
+ "started": "2026-11-01T20:47:20+0800",
+ "iterations": [
+  {
+   "id": "it-20261101-2047-0.7.30",
+   "days": 3,
+   "stories": [
+    {
+     "id": "S1",
+     "label": "测试基础设施",
+     "backlog": [
+      "G1"
+     ],
+     "days": 0.5
+    },
+    {
+     "id": "S2",
+     "label": "测试基础设施",
+     "backlog": [
+      "G2"
+     ],
+     "days": 0.5
+    },
+    {
+     "id": "S3",
+     "label": "测试基础设施",
+     "backlog": [
+      "G3"
+     ],
+     "days": 0.5
+    },
+    {
+     "id": "S4",
+     "label": "产品",
+     "backlog": [
+      "B1"
+     ],
+     "days": 0.5
+    },
+    {
+     "id": "S5",
+     "label": "产品",
+     "backlog": [
+      "B2"
+     ],
+     "days": 1.0
+    }
+   ],
+   "depends_on": "S1→S2→S3（同一批夹具，先修崩溃再修导航再定基线）；S4→S5（球先于手势）",
+   "critical_path_days": 3.0,
+   "exit_gate": "本迭代内一次完整 81 道设备扫描全绿 + Android 单测 + bob 三帧截图",
+   "not_doing": [
+    {
+     "item": "5 台节点重启插件（详情页 Hermes 版本号才落地）",
+     "reopen_if": "owner 说可以做，或某台节点本来就要重启"
+    },
+    {
+     "item": "macOS 端做会话详情页",
+     "reopen_if": "Android 侧两个版本稳定后再移植"
+    },
+    {
+     "item": "models 帧补会话级 current（当前模型根治）",
+     "reopen_if": "要重启 5 台节点时一并做"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+  "app_build": 282,
+  "app_version": "0.5.9",
+  "client_id": "dev_7f3a",
+  "device_name": "m1",
+  "model": "MacBookPro18,3",
+  "op": "hello",
+  "os_version": "Version 26.6.2",
+  "platform": "macos",
+  "profiles": [
+    {
+      "node": "m1",
+      "profile": "owner"
+    }
+  ],
+  "since_seq": 27601
+}

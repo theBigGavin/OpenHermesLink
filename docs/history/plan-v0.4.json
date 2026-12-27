@@ -1,0 +1,201 @@
+{
+  "version": "v0.4",
+  "decided_at": "2026-10-27 00:45",
+  "principle": "先度量再动工：每条 story 的完成定义是一条可复跑读数，不是一个动词。UI 结构层先做（分组/已读/状态位会决定后面搜索与勾选怎么落），能力线并行。",
+  "iteration_rule": "一个迭代 3–5 条 story、1–2 天；收尾只跑一次分块全套 E2E；中间只跑被改到的那条门禁。",
+  "iterations": [
+    {
+      "id": "CAP-1",
+      "name": "附件链路与设备身份",
+      "goal": "把本迭代遗留的唯一产品面（附图/撤回）收干净，并让手机成为可独立吊销的设备行。",
+      "depends_on": [],
+      "days": 2,
+      "stories": [
+        {
+          "id": "CAP-1.1",
+          "title": "附图与撤回链路",
+          "refs": ["CAP-01"],
+          "done_when": "device_withdraw_image ≥ 9/10，四格（选择器/暂存区/长按撤回/窗口恢复）全绿",
+          "gate": "gw/tests/device_withdraw_image.py"
+        },
+        {
+          "id": "CAP-1.2",
+          "title": "手机独立设备行",
+          "refs": ["CAP-02"],
+          "done_when": "设备列表里手机 kind=device；单机吊销后该机 401、桌面不受影响",
+          "gate": "gw/tests/device_registry.py + device_list.py"
+        }
+      ],
+      "exit": ["分块全套 E2E 一次", "上述两条门禁绿"]
+    },
+    {
+      "id": "UI-1",
+      "name": "会话内的时间与状态语义",
+      "goal": "先把「一条消息在界面上的身份」定死：属于哪天、属于哪一组、是已读还是未读、送达没有。后面搜索、勾选、撤回都建立在这套语义上。",
+      "depends_on": ["CAP-1"],
+      "days": 3,
+      "stories": [
+        {
+          "id": "UI-1.1",
+          "title": "跨天日期分隔线",
+          "refs": ["UI-01"],
+          "done_when": "跨 3 天的会话恰好 3 个日期头，文案按 locale；门禁 device_chat_dates 通过",
+          "gate": "gw/tests/device_chat_dates.py（新增）"
+        },
+        {
+          "id": "UI-1.2",
+          "title": "时间戳只在组末",
+          "refs": ["UI-02"],
+          "done_when": "同发送者连续组内时间戳出现 1 次；a11y 树计数断言",
+          "gate": "device_chat_dates 同批"
+        },
+        {
+          "id": "UI-1.3",
+          "title": "送达 / 已读状态位",
+          "refs": ["UI-03"],
+          "done_when": "出站气泡三态可区分（排队/送达/已读），网关 messages.delivered_at 有值",
+          "gate": "device_receipts.py（新增）+ message_delivery_test.py"
+        },
+        {
+          "id": "UI-1.4",
+          "title": "按可见范围标已读",
+          "refs": ["UI-05"],
+          "done_when": "进入长会话后未滚动的行仍未读；滚动可见才递减未读计数",
+          "gate": "device_unread_pill.py 扩展"
+        }
+      ],
+      "exit": ["分块全套 E2E 一次", "device_chat_dates / device_receipts 绿", "device_unread_pill 仍绿"]
+    },
+    {
+      "id": "UI-2",
+      "name": "搜索与历史可读性",
+      "goal": "让「找得到」和「知道在加载」这两件事成立。搜索依赖 UI-1 的分组/日期语义，所以排在它之后。",
+      "depends_on": ["UI-1"],
+      "days": 2,
+      "stories": [
+        {
+          "id": "UI-2.1",
+          "title": "会话与消息搜索",
+          "refs": ["UI-04"],
+          "done_when": "输入 3 字符后 ≤500ms 出结果；消息命中跳到对应 seq 且气泡可见",
+          "gate": "device_search.py（新增）"
+        },
+        {
+          "id": "UI-2.2",
+          "title": "补拉进度",
+          "refs": ["UI-06"],
+          "done_when": "冷启动长会话首屏 ≤2500ms 且顶部有「已拉 N/M 页」，完成即消失",
+          "gate": "device_cold_start_long_chat.py 扩展"
+        }
+      ],
+      "exit": ["分块全套 E2E 一次", "搜索门禁绿", "cold_start 预算不退化"]
+    },
+    {
+      "id": "UI-3",
+      "name": "打磨与本地化",
+      "goal": "把剩下的 P2 一次性收掉：mini-app、i18n、Markdown、PIN、分享页。",
+      "depends_on": ["UI-2"],
+      "days": 3,
+      "stories": [
+        {
+          "id": "UI-3.1",
+          "title": "mini-app 返回与错误页",
+          "refs": ["UI-07"],
+          "done_when": "返回键先走 history；断网有重试页且重试成功",
+          "gate": "device_miniapp.py（新增）"
+        },
+        {
+          "id": "UI-3.2",
+          "title": "清硬编码中文",
+          "refs": ["UI-08"],
+          "done_when": "probe ≤10；英文 locale 下 a11y 树无中文",
+          "gate": "token_hygiene_test.py 扩展 + i18n_scan_test.py（新增）"
+        },
+        {
+          "id": "UI-3.3",
+          "title": "Markdown 任务列表与行内图",
+          "refs": ["UI-09"],
+          "done_when": "`- [ ]`/`- [x]` 可读渲染、`![](url)` 缩略图；markdown_render_test +6 条",
+          "gate": "markdown_render_test.py"
+        },
+        {
+          "id": "UI-3.4",
+          "title": "PIN 生物识别与重锁时长",
+          "refs": ["UI-10"],
+          "done_when": "支持指纹的设备出现指纹入口；三档重锁时长重启后保持",
+          "gate": "device_pin.py（新增）"
+        },
+        {
+          "id": "UI-3.5",
+          "title": "分享页多附件与本地时区",
+          "refs": ["UI-11"],
+          "done_when": "多图按序渲染；过期时间按请求方时区",
+          "gate": "share_render_test.py 扩展"
+        }
+      ],
+      "exit": ["分块全套 E2E 一次", "五个门禁/测试绿", "i18n probe ≤10"]
+    },
+    {
+      "id": "CAP-2",
+      "name": "桌面终端",
+      "goal": "桌面能开 SSH 会话，这是桌面当主力机的门槛；顺带把移动端终端与节点绑定。",
+      "depends_on": ["CAP-1"],
+      "days": 3,
+      "stories": [
+        {
+          "id": "CAP-2.1",
+          "title": "桌面 SSH broker",
+          "refs": ["CAP-03"],
+          "done_when": "窗口内连接、执行一条命令、回显；断线重连保留滚动缓冲",
+          "gate": "desktop 单测 + 一次真机（B 机）读数"
+        },
+        {
+          "id": "CAP-2.2",
+          "title": "终端与节点联动",
+          "refs": ["UI-12"],
+          "done_when": "会话菜单「在此节点开终端」，标题显示节点名，hostname 一致",
+          "gate": "device_terminal_node.py（新增）"
+        }
+      ],
+      "exit": ["分块全套 E2E 一次", "桌面端真机读数"]
+    },
+    {
+      "id": "CAP-3",
+      "name": "小应用与多窗口",
+      "goal": "收 v0.4 的最后两条能力欠账。",
+      "depends_on": ["UI-3", "CAP-2"],
+      "days": 3,
+      "stories": [
+        {
+          "id": "CAP-3.1",
+          "title": "小应用权限与生命周期",
+          "refs": ["CAP-04"],
+          "done_when": "未授权有可读拒绝态；切后台 5 分钟回来保留会话态",
+          "gate": "device_miniapp.py 扩展"
+        },
+        {
+          "id": "CAP-3.2",
+          "title": "桌面多窗口与 PIN",
+          "refs": ["CAP-05"],
+          "done_when": "第二窗口可看另一会话；锁定同时遮挡两窗，解锁一次全开",
+          "gate": "desktop 单测 + B 机读数"
+        }
+      ],
+      "exit": ["分块全套 E2E 一次", "v0.4 收口交接件"]
+    }
+  ],
+  "critical_path_days": 16,
+  "parallel_note": "CAP-2/CAP-3 与 UI-1..3 可并行（不同人/不同会话）；串行时按列表顺序，合计 16 个工作日。",
+  "not_doing": [
+    {"item": "iOS 客户端", "reopen_if": "owner 需要 iPhone 作为第二设备，且 Android 侧 v0.4 收口"},
+    {"item": "无障碍专项（TalkBack 全量走查）", "reopen_if": "出现真实无障碍用户，或准备对外发布"},
+    {"item": "动效/插画层", "reopen_if": "UI-1..UI-3 的结构与状态语义稳定之后"},
+    {"item": "消息编辑（改已投递消息）", "reopen_if": "Hermes 侧出现改消息接口"},
+    {"item": "v0.2 的 R 系列剩余项", "reopen_if": "owner 明确要把 v0.2 看板做到 8/8"}
+  ],
+  "prototype": {
+    "path": "design/prototype-v0.4.html",
+    "covers": ["UI-01", "UI-02", "UI-03", "UI-04", "UI-05", "UI-07"],
+    "note": "原型只覆盖 UI-1/UI-2 的可见结果与 mini-app 两态；能力线（终端/多窗口）不在原型里，用读数验收。"
+  }
+}

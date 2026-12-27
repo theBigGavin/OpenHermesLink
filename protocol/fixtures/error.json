@@ -1,0 +1,5 @@
+{
+  "code": "no_auth",
+  "message": "handshake timeout: no auth.ok in 12s",
+  "op": "error"
+}

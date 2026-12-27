@@ -1,0 +1,28 @@
+{
+  "build": 282,
+  "bytes": 22700629,
+  "debug": {
+    "build": 205,
+    "bytes": 18490365,
+    "published_at": "2026-10-25T06:20:36+00:00",
+    "sha256": "1d4cf125",
+    "size": 18490365,
+    "url": "https://gateway.example.com/m/jCPsN3JBu62s1l5oqCKdqaSJ",
+    "version_code": 205,
+    "version_name": "0.1.199"
+  },
+  "patch": {
+    "base_sha256": "09c447542552dbac55548da4f2f072ae1a72352c576b5dfc2568ae76cba6fe07",
+    "base_version_code": 281,
+    "bytes": 2200000,
+    "sha256": "c0ffee",
+    "url": "https://gw.example:50191/m/eLxxx?exp=1793406083&sig=***"
+  },
+  "platform": "android",
+  "published_at": "2026-10-29T17:00:02+00:00",
+  "sha256": "42d8045a490099d7dbe7405ffcb11db0865a958ec3aef56e9ff88f45eb8ccf41",
+  "size": 22700629,
+  "url": "https://gw.example:50191/m/8C_QnCiC6nqmhnRbHjyBnzhy?exp=1793406083&sig=***",
+  "version_code": 282,
+  "version_name": "0.5.9"
+}

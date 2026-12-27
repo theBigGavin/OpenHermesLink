@@ -1,0 +1,10 @@
+{
+  "apps": [
+    {
+      "slug": "ss",
+      "title": "SS"
+    }
+  ],
+  "node": "m1",
+  "op": "manifest.upsert"
+}

@@ -1,0 +1,28 @@
+{
+  "key": "m1/owner",
+  "messages": [
+    {
+      "at": "2026-10-30T09:10:00Z",
+      "attachments": [],
+      "direction": "node",
+      "msg_id": "m-40",
+      "node": "m1",
+      "profile": "owner",
+      "seq": 27599,
+      "text": "第一条"
+    },
+    {
+      "at": "2026-10-30T09:11:00Z",
+      "attachments": [],
+      "deleted": false,
+      "direction": "app",
+      "msg_id": "m-41",
+      "node": "m1",
+      "profile": "owner",
+      "seq": 27600,
+      "text": "第二条"
+    }
+  ],
+  "more": true,
+  "op": "replay"
+}

@@ -1,0 +1,37 @@
+[Unit]
+Description=HermesLink gateway (protocol v1) on 127.0.0.1:8890
+After=network-online.target docker.service
+Wants=network-online.target
+# Never give up restarting: systemd's default stops after 5 starts in 10s and the only signal is
+# one journal line, i.e. the gateway stays offline until someone notices.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# Ceiling, not a target: a leak takes this service down instead of the box.
+MemoryMax=2G
+# Sandboxing here stops at what a USER unit can actually do: NoNewPrivileges / ProtectSystem /
+# capability dropping were tried and the service died with status 218/CAPABILITIES ("Failed to
+# drop capabilities: Operation not permitted") because the user manager cannot drop caps on the
+# spawned process. PrivateTmp is the strongest knob that works without that.
+PrivateTmp=yes
+# Tried 2026-10-28 on a USER unit, one knob at a time: these are the ones that actually start.
+# NoNewPrivileges / RestrictSUIDSGID / LockPersonality / ProtectSystem=full all launch fine; the
+# earlier "218/CAPABILITIES" failure came from CapabilityBoundingSet, not from sandboxing as such
+# (the user manager may not drop caps for a spawned process).
+NoNewPrivileges=yes
+ProtectSystem=full
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+
+WorkingDirectory=/home/user/hermes_space/hermeslink
+EnvironmentFile=/home/user/.hermes/hermeslink-gw.env
+ExecStart=/home/user/hermes_space/hermeslink/.venv/bin/python /home/user/hermes_space/hermeslink/gw/run.py
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

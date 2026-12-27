@@ -1,0 +1,13 @@
+{
+  "build": 282,
+  "bytes": 3890400,
+  "notes": "小程序框架：Mac 应用内宿主 + Android Bridge；关于页改左右布局",
+  "platform": "macos",
+  "published_at": "2026-10-29T17:16:30+00:00",
+  "sha256": "c0fc8b53c2be67ad905843e4b9684641d750521458e86fbd47bd5993de990bc9",
+  "size": 3890400,
+  "url": "https://gw.example:50191/m/jAp1dbER7bdd4rlKen2VhHaJ?exp=1793406083&sig=***",
+  "url_public": "https://gateway.example.com/m/jAp1dbER7bdd4rlKen2VhHaJ?exp=1793406083&sig=***",
+  "version_code": 282,
+  "version_name": "0.5.9"
+}

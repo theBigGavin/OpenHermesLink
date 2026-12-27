@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose draws the UI; this is only the window theme. It must descend from AppCompat
+         so AppCompatDelegate can apply per-app locales. -->
+    <style name="Theme.HermesLink" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#111318</item>
+        <item name="android:navigationBarColor">#111318</item>
+        <item name="android:windowBackground">#111318</item>
+    </style>
+</resources>

@@ -1,0 +1,9 @@
+[Unit]
+Description=HermesLink restore drill — prove the newest backup restores into a scratch database
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/hermes_space/hermeslink
+ExecStart=/bin/bash /home/user/hermes_space/hermeslink/gw/tools/restore_drill.sh
+StandardOutput=append:/home/user/hermes_space/hermeslink/logs/restore-drill.log
+StandardError=append:/home/user/hermes_space/hermeslink/logs/restore-drill.log

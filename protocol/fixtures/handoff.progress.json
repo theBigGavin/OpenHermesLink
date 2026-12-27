@@ -1,0 +1,7 @@
+{
+  "node": "m1",
+  "note": "277k → 96k",
+  "op": "handoff.progress",
+  "profile": "owner",
+  "step": "compress"
+}

@@ -1,0 +1,11 @@
+{
+  "cert_pin": "zA0+AVE/SeIFqAKyNcbWIcpUaq5S4kmbmTrOT7aJQjM=",
+  "cert_pins": [
+    "zA0+AVE",
+    "50685lbX"
+  ],
+  "endpoints": [
+    "https://203.0.113.10:50191",
+    "https://127.0.0.1:50191"
+  ]
+}

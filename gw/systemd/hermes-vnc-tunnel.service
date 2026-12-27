@@ -1,0 +1,21 @@
+[Unit]
+# m1 的屏幕共享（5900）只有内网可达；本机对 m1 有 SSH 通路（6013），
+# 用一条常驻本地转发把它投到 127.0.0.1:5901，供 websockify 使用。
+# 这样 m1 不需要开放任何入站端口，网关也不需要看到它的内网地址。
+Description=SSH tunnel to m1 VNC (127.0.0.1:5901 -> m1:5900)
+After=network-online.target
+
+[Service]
+Type=simple
+# 断线自动重连由 ssh 自己负责（ServerAlive 探测 30s，3 次失败退出，systemd 再拉起）。
+ExecStart=/usr/bin/ssh -N -T \
+    -o ExitOnForwardFailure=yes \
+    -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+    -o StrictHostKeyChecking=accept-new \
+    -L 127.0.0.1:5901:127.0.0.1:5900 \
+    -p 6013 gavin@127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

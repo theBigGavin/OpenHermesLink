@@ -1,0 +1,7 @@
+{
+  "op": "stop",
+  "profile": "owner",
+  "target": {
+    "node": "m1"
+  }
+}

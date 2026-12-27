@@ -1,0 +1,144 @@
+# 跨端词表：同一个概念在 Android 与 macOS 上必须用同一句话。
+# 为什么需要：2026-10-30 owner 发现同一屏在 Android 叫「已连接设备」、mac 叫「已登录设备」——
+# 两端各写各的字符串，没有共享词表，这类分叉只能靠人眼发现。这个文件是唯一真源，
+# tools/check_i18n_glossary.py 在发版前比对两端，不一致就红。
+#
+# 列：id <TAB> 中文 <TAB> 英文 <TAB> Android 字符串名（可空） <TAB> mac 中文字面量（可空）
+# 新增跨端界面文案：先在这里加一行，两端引用同一个说法。
+devices_title	已连接设备	Connected devices	devices_title	已连接设备
+device_current	本机	This device	device_current	本机
+device_sign_out	退出该设备	Sign out	device_sign_out	退出该设备
+device_sign_out_confirm	确认退出	Yes, sign out	device_sign_out_confirm	确认退出
+device_sign_out_body	该设备会立刻断开，需要重新配对才能连回来。	It disconnects immediately and has to pair again to come back.	device_sign_out_body	该设备会立刻断开，需要重新配对才能连回来。
+device_last_seen	最后在线 %1$s	Last seen %1$s	device_last_seen	
+tab_chats	对话	Chats	tab_chats	
+tab_terminal	终端	Terminal	tab_terminal	
+tab_miniapps	小程序	Mini apps	tab_miniapps	
+tab_settings	设置	Settings	tab_settings	
+settings_section_maintenance	维护	Maintenance	settings_section_maintenance	维护
+settings_section_about	关于	About	settings_section_about	关于
+about_licenses	开源许可	Open source licenses	about_oss_title	开源许可
+resync_now	重新同步消息	Re-sync messages	resync_now	
+send_log	发送诊断日志	Send diagnostics log	send_log	发送诊断日志
+perf_test	性能测试	Performance test	perf_test	性能测试
+perf_running	测试中…	Running…	perf_running	测试中…
+notify_preview	通知预览	Notification preview	notify_preview	
+done	完成	Done	done	完成
+handoff_title	智能交接	Smart handoff	handoff_title	智能交接
+handoff_start	立即交接	Start handoff	handoff_start	立即交接
+handoff_takeover	继续交接	Take over	handoff_takeover	继续交接
+handoff_alert_dismiss	知道了	Got it	handoff_alert_dismiss	知道了
+handoff_running	交接进行中…	Handoff in progress…	handoff_running	交接进行中…
+handoff_remote_running	交接已在其他端处理	Handoff running on another device	handoff_remote_running	交接已在其他端处理
+handoff_switch_label	到阈值就自动写交接单并开新会话	Write the handoff document and start a fresh session automatically	handoff_switch_label	到阈值就自动写交接单并开新会话
+handoff_summary	上下文压缩失效时，自动写交接文档、开新会话，并按节点切换模型。按节点配置——swarm 里每个 Hermes 的模型清单不同。	When the context stops compressing, write a handoff, start a new session and switch this node's model. Per node, because a swarm has several Hermes with different model catalogues.	handoff_summary	上下文压缩失效时，自动写交接文档、开新会话，并按节点切换模型。按节点配置——swarm 里每个 Hermes 的模型清单不同。
+handoff_empty	还没有配置节点——新会话沿用当前模型。	No node configured — the new session keeps its current model.	handoff_empty	还没有配置节点——新会话沿用当前模型。
+handoff_add	+ 添加节点模型	+ Add node model	handoff_add	+ 添加节点模型
+handoff_node_label	节点	Node	handoff_node_label	节点
+handoff_model_none	尚未选择模型	No model chosen	handoff_model_none	尚未选择模型
+handoff_dialog_title	节点与模型	Node and model	handoff_dialog_title	节点与模型
+handoff_dialog_subtitle	先选节点，再选模型	Pick a node, then a model	handoff_dialog_subtitle	先选节点，再选模型
+handoff_no_models	该节点还没有上报模型。	This node reported no models yet.	handoff_no_models	该节点还没有上报模型。
+handoff_no_nodes	还没有节点注册。	No node has registered yet.	handoff_no_nodes	还没有节点注册。
+handoff_note_writing	正在让 agent 写交接文档…	Writing the handoff document…	handoff_note_writing	正在让 agent 写交接文档…
+handoff_note_stopping	正在停止 agent 当前工作…	Stopping the agent's current turn…	handoff_note_stopping	
+handoff_note_ready	交接文档已就绪，正在开新会话…	Document ready — opening a new session…	handoff_note_ready	交接文档已就绪，正在开新会话…
+handoff_note_resuming	新会话已开，正在让它读交接文档…	New session opened — reading the handoff document…	handoff_note_resuming	新会话已开，正在让它读交接文档…
+handoff_note_done	交接完成	Handoff complete	handoff_note_done	交接完成
+handoff_alert	上下文已超过压缩阈值且压缩被阻塞。建议交接——这条提示不会自动发送任何消息。	Context hit the compression ceiling and cannot compact. Handoff will help — this hint sends nothing.	handoff_alert	上下文已超过压缩阈值且压缩被阻塞。建议交接——这条提示不会自动发送任何消息。
+handoff_alert_detail	交接会先写文档，再开新会话并接着做。	Handoff writes a document, opens a new session and resumes from it.	handoff_alert_detail	交接会先写文档，再开新会话并接着做。
+save	保存	Save	handoff_save	保存
+stop	停止	Stop	stop_turn	停止
+mute	免打扰	Mute	chat_mute	免打扰
+close	关闭	Close	close	关闭
+delete	删除	Delete	delete_message	删除
+refresh	刷新	Refresh	refresh	刷新
+load_older	加载更早的消息	Load earlier messages	load_older	加载更早的消息
+cancel	取消	Cancel	pin_cancel	取消
+unmute	取消免打扰	Unmute	chat_unmute	取消免打扰
+unpin	取消置顶	Unpin	chat_unpin	取消置顶
+name_optional	名称（可留空）	Name (optional)	ssh_host_label	名称（可留空）
+reply	回复	Reply	notif_reply_action	回复
+online	在线	online	node_online	在线
+copy_text	复制文字	Copy text	text_preview_copy	复制文字
+miniapps_section	小应用	Mini apps	miniapps	小应用
+device_signed_out	已退出该设备	Signed out	device_sign_out_ok	已退出该设备
+approve_once	批准一次	Approve once	notif_approve_once	批准一次
+search	搜索	Search	search	搜索
+withdraw	撤回	Withdraw	withdraw_message	撤回
+mark_read	标记已读	Mark as read	chat_mark_read	标记已读
+typing	正在输入	typing	typing_indicator	正在输入
+messages	消息	Messages	channel_messages	消息
+source	源码	Source	text_preview_source	源码
+version	版本	Version	about_version	版本
+open_external	用其他应用打开	Open in another app	text_preview_open_external	用其他应用打开
+binary_preview	看起来是二进制文件，请用其他应用打开。	This looks like a binary file — open it in another app.	text_preview_binary	看起来是二进制文件，请用其他应用打开。
+offline	离线	offline	node_offline	离线
+remove	移除	Remove	handoff_remove	移除
+send_now	立即发送	Send now	send_now	立即发送
+pin	置顶	Pin	chat_pin	置顶
+table	表格	Table	text_preview_table	表格
+forward	转发	Forward	forward_action	转发
+forward_to	转发到	Forward to	forward_to_title	转发到
+binary_unreadable	这个文件读不出来，请用其他应用打开。	This file could not be read — open it in another app.	text_preview_failed	这个文件读不出来，请用其他应用打开。
+connection	连接	Connection	settings_section_connection	连接
+pair	配对	Pair	pair_connect	配对
+preview	预览	Preview	text_preview_rendered	预览
+settings_title	设置	Settings	settings_title	设置
+settings_section_connection	连接	Connection	settings_section_connection	连接
+settings_section_security	安全	Security	settings_section_security	安全
+bg_section	后台接收	Background delivery	bg_section	后台接收
+appearance	外观	Appearance	appearance	外观
+quiet_title	通知	Notifications	quiet_title	通知
+storage_title	存储与清理	Storage	storage_title	存储与清理
+outbox_title	发送队列	Send queue	outbox_title	发送队列
+send_grace_title	发送缓冲（撤回窗口）	Send undo window	send_grace_title	发送缓冲（撤回窗口）
+send_grace_summary	发出的消息先在本机停留这么久才发给 agent，期间长按可撤回。关闭则立即发送。	Messages you send stay on your device for this long before reaching the agent, with a countdown you can withdraw from. Off sends immediately.	send_grace_summary	发出的消息先在本机停留这么久才发给 agent，期间长按可撤回。关闭则立即发送。
+bg_notifications_on	通知已允许	Notifications are allowed	bg_notifications_on	通知已允许
+bg_notifications_off	通知被禁用——回复只会出现在 App 里	Notifications are blocked — replies will only appear in the app	bg_notifications_off	通知被禁用——回复只会出现在 App 里
+bg_open_notification_settings	通知设置	Notification settings	bg_open_notification_settings	通知设置
+quiet_summary	静音时段：夜里 agent 的动静不该变成一夜的横幅	Quiet hours, so a night of agent chatter is not a night of banners	quiet_summary	静音时段：夜里 agent 的动静不该变成一夜的横幅
+storage_summary	附件、待发送文件、已下载安装包与诊断文件。这里的清理不会动聊天数据库。	Attachments, pending files, downloaded installers and diagnostics. The chat database is never touched here.	storage_summary	附件、待发送文件、已下载安装包与诊断文件。这里的清理不会动聊天数据库。
+outbox_summary	还没送达网关的消息：卡在哪一步、重试了几次，以及「立即发送 / 删除」。	Messages that have not reached the gateway yet, with the reason and the two actions.	outbox_summary	还没送达网关的消息：卡在哪一步、重试了几次，以及「立即发送 / 删除」。
+outbox_empty	队列是空的——所有消息都已离开这台设备。	Nothing is waiting — every message has left this device.	outbox_empty	队列是空的——所有消息都已离开这台设备。
+dash_section_title	仪表盘	Dashboard	dash_section_title	仪表盘
+dash_section_summary	本机每 15 分钟采一次，保留 14 天，不上传。	Sampled on this device every 15 minutes, kept 14 days, never uploaded.	dash_section_summary	本机每 15 分钟采一次，保留 14 天，不上传。
+dash_battery_empty	还没有样本——开着 App 就会落下第一个。	No sample yet — the first one lands as soon as the app is open.	dash_battery_empty	还没有样本——开着 App 就会落下第一个。
+dash_actions_title	维护操作	Maintenance actions	dash_actions_title	维护操作
+settings_section_maintenance_summary	重同步本机，或把管道日志发给 agent	Resync this device, or send the pipeline log to the agent	settings_section_maintenance_summary	重同步本机，或把管道日志发给 agent
+about_version	版本	Version	about_version	版本
+version_line	HermesLink %1$s（build %2$d）	HermesLink %1$s (build %2$d)	version_line
+check_update	检查更新	Check for updates		检查更新
+checking_update	检查中…	Checking…		检查中…
+up_to_date	已是最新	Up to date		已是最新
+available_version	可用	Available		可用
+update_install	安装	Install		安装
+update_retry	重试	Retry	retry_action	重试
+update_now	更新	Update		更新
+direct_pin	证书指纹（sha256, base64）	Certificate pin (sha256, base64)	direct_pin	证书指纹（sha256, base64）
+direct_pin_save	保存指纹	Save pin		保存指纹
+notify_mac_only	macOS 通知只在 App 运行时投递。	Notifications are delivered only while the app is running on macOS.		macOS 通知只在 App 运行时投递。
+send_grace_dialog_title	缓冲时长	Undo window length	send_grace_dialog_title	缓冲时长
+check_update_action	检查	Check		检查
+quiet_enable	静音时段	Quiet hours	quiet_enable	静音时段
+quiet_from	开始	From	quiet_from	开始
+quiet_to	结束	To	quiet_to	结束
+quiet_hint	此时段内消息不提醒；审批仍会到（它会卡住节点）。跨午夜的时段可以直接填，如 22:00 → 07:00。	Inside this window messages stay silent; approvals still arrive (they block the node). Overnight windows wrap midnight.	quiet_hint	此时段内消息不提醒；审批仍会到（它会卡住节点）。跨午夜的时段可以直接填，如 22:00 → 07:00。
+storage_bucket_images	图片缓存	Picture cache	storage_bucket_images	图片缓存
+storage_bucket_videos	视频	Videos		视频
+storage_bucket_documents	文档	Documents		文档
+storage_bucket_archives	压缩包	Archives		压缩包
+storage_row_other_files	其他小文件	Other small files	storage_row_other_files	其他小文件
+storage_total_label	缓存合计	Cache total		缓存合计
+storage_files_suffix	个文件	files		个文件
+storage_clear	清理	Clear	storage_clear	清理
+storage_clear_all	清理全部缓存	Clear all caches	storage_clear_all	清理全部缓存
+storage_freed_prefix	已释放	Freed		已释放
+storage_nothing	没有可清理的内容	Nothing to clear	storage_nothing	没有可清理的内容
+storage_keep_label	保留最新	Keep newest		保留最新
+storage_keep_action	清理旧文件	Clean old files		清理旧文件
+storage_keep_hint	超出数量的旧缓存按修改时间删除，最旧的先删。	Old cache files beyond the limit are deleted oldest-first by modification time.		超出数量的旧缓存按修改时间删除，最旧的先删。
+outbox_retry	立即发送	Send now	outbox_retry	立即发送
+outbox_retry_all	全部重试	Retry all		全部重试
+outbox_attempts	尝试 %d 次	Attempts: %d		尝试 %d 次
+outbox_attachment	（附件）	(attachment)		（附件）

@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>m1 桌面</title>
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ddd;
+               font: 14px -apple-system, "PingFang SC", sans-serif; overflow: hidden; }
+  /* #view 是缩放/平移的唯一载体：noVNC 的 canvas 放在里面，手势只改这一层的 transform。 */
+  #screen { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+  #view { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+  /* 本地指针：画在 #screen（屏幕坐标系）里，不在被 transform 的 #view 里 ——
+     指针位置就是手指位置，缩放/平移都不需要换算；换算只在"发给服务端"那一步做。 */
+  #cursor { position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+            pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 5; }
+  #cursor.on { opacity: 1; }
+  #cursor::before, #cursor::after { content: ""; position: absolute; background: #fff;
+            box-shadow: 0 0 2px rgba(0,0,0,.9); }
+  #cursor::before { left: 12px; top: 0; width: 2px; height: 26px; }
+  #cursor::after { top: 12px; left: 0; height: 2px; width: 26px; }
+  #cursor i { position: absolute; left: 9px; top: 9px; width: 8px; height: 8px;
+              border-radius: 50%; box-shadow: 0 0 2px rgba(0,0,0,.9); }
+  /* 本机网络事实：有没有公网 IPv6 决定"直连这条腿"在不在，用户看不到原因只会觉得卡。 */
+  #netinfo { position: fixed; left: 0; right: 0; top: 36px; padding: 5px 10px; font-size: 12px;
+             line-height: 1.35; background: rgba(20,20,20,.9); color: #9ad; opacity: 0;
+             transition: opacity .2s; pointer-events: none; z-index: 9; }
+  #netinfo.show { opacity: 1; }
+  #netinfo.warn { color: #ffd479; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; min-height: 36px; display: flex;
+         align-items: center; gap: 6px; padding: 4px 8px; background: rgba(20,20,20,.86);
+         backdrop-filter: blur(8px); font-size: 12px; z-index: 10; flex-wrap: nowrap;
+         overflow-x: auto; }
+  /* 顶栏模式：按钮参与顶栏的 flex 布局（display:contents 不生成盒子，其它规则不受影响）。 */
+  #btns { display: contents; }
+
+  /* 全屏抽屉：**高度吃掉整个视口**（上下各 8px），按钮按列流动 —— 矮屏自动多一列、宽屏少一列。
+     之前用 vh + 媒体查询 + 固定行高算出来的高度在 WebView 里错过两次（先是一列 104px 放不下，
+     再是 grid-auto-rows 把文字行也撑到 38px），所以这里不再让"高度"依赖任何推算：它由 top/bottom 决定，
+     内容怎么排由 auto-fill 决定。 */
+  body.drawer #bar { top: 8px; bottom: 8px; right: auto; left: 0; display: flex;
+                     flex-direction: column; gap: 6px; padding: 8px;
+                     /* 宽度由 JS 在展开时按"列数×列宽+间距+内边距"写死：内联尺寸那套
+                     （auto / fit-content / max-content）在 grid 轨道计算里连续踩了三次坑，
+                     都是"面板宽度和内容对不上"，所以不再依赖它。 */
+                     width: 300px; max-width: 96vw;
+                     overflow: auto; box-sizing: border-box; align-items: stretch;
+                     transform: translateX(-100%); transition: transform .18s ease;
+                     border-radius: 0 12px 12px 0; }
+  body.drawer #bar.open { transform: none; }
+  /* flex:1 + min-height:0 是必须的：列方向的 flex 子项默认按内容高度算，
+     没有确定高度时 `repeat(auto-fill, …)` 只能排成一行 —— 那样"按列流动"就退化成一条横条。 */
+  /* 两列、按行流：列数是固定的，面板宽度就固定（2×136+6+16=294→300），
+     不再出现"列数随高度变、宽度又反过来改变列数"的循环（那是前几版宽度对不上的根）。 */
+  body.drawer #btns { display: grid; grid-auto-flow: row; flex: 0 0 auto;
+                      grid-template-columns: repeat(2, 136px);
+                      grid-auto-rows: minmax(38px, auto); gap: 6px; align-content: start; }
+  body.drawer #btns button { min-height: 40px; font-size: 13px; padding: 6px 8px;
+                             text-align: center; white-space: nowrap; width: 100%; }
+  /* 「收起」只在抽屉里有意义，顶栏模式不显示。 */
+  #collapse { display: none; }
+  body.drawer #collapse { display: block; }
+  /* 面板展开时把手要退场：它压在面板左边缘，正好盖住第一列按钮的左半边（实测截图里就是这样）。
+     收起改由面板里的「收起」按钮负责。 */
+  /* 两个类一起写：`body.drawer #handle` 也是 (1,1,1)，谁在后面谁赢 —— 单写 body.drawer-open 压不住它。 */
+  body.drawer.drawer-open #handle { display: none; }
+  /* 文字行不能参与"撑宽面板"：一行长文案会把整个抽屉拉成 677px 宽（实测）。
+     面板宽度由按钮网格决定，文字超长就省略。 */
+  /* max-width 必须给：`nowrap + ellipsis` 的元素 min-content 是整行文字，
+     不给上限它会把面板撑到 max-width（420px）—— 面板比按钮宽出一大截就是这个原因。 */
+  body.drawer #live, body.drawer #status { font-size: 12px; text-align: left; min-width: 0;
+                                           max-width: 302px;
+                                           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #handle { position: fixed; left: 0; top: 50%; transform: translateY(-50%); width: 26px;
+            height: 78px; border-radius: 0 10px 10px 0; background: rgba(20,20,20,.86);
+            color: #ddd; border: 0; z-index: 11; display: none; align-items: center;
+            justify-content: center; font-size: 16px; padding: 0; }
+  body.drawer #handle { display: flex; }
+  #live { color: #9ad; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #bar.hidden { display: none; }
+  /* 宿主把小窗缩成浮窗时打上这个类：浮窗里只留画面 —— 控制条在 260×180 里就是遮画面。
+     全屏时宿主会把它去掉。 */
+  body.hl-float #bar, body.hl-float #handle, body.hl-float #netinfo { display: none !important; }
+  #status { flex: 0 0 auto; color: #9aa; font-size: 11px; margin-right: 2px; }
+  button { background: #2a2f2a; color: #dfe; border: 1px solid #3a4a3a;
+           border-radius: 6px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+  button.on { background: #3d5a3d; border-color: #6a9a6a; }
+  #login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #login form { background: #1c1f1c; border: 1px solid #333; border-radius: 12px;
+                padding: 20px; display: flex; flex-direction: column; gap: 10px; width: 260px; }
+  input { background: #111; color: #eee; border: 1px solid #3a3f3a; border-radius: 6px; padding: 8px; }
+  /* "记住密码"：系统密码库不会在自签直连原点上填，所以这条只能靠自己存（见下面的 loadCredential）。 */
+  #remember-row { display: flex; align-items: center; gap: 8px; color: #bbb; font-size: 13px; }
+  #remember-row input[type=checkbox] { width: 16px; height: 16px; padding: 0; }
+</style>
+</head>
+<body>
+<div id="screen"><div id="view"></div></div>
+<div id="cursor"><i></i></div>
+<div id="netinfo"></div>
+<button id="handle" title="操作栏">⋮</button>
+<div id="bar" class="hidden">
+  <span id="live">—</span>
+  <span id="status">—</span>
+  <div id="btns">
+  <button id="fit">适应</button>
+  <button id="one">1:1</button>
+  <button id="out">−</button>
+  <button id="in">+</button>
+  <button id="rot">横屏</button>
+  <button id="full">全屏</button>
+  <button id="keys">键盘</button>
+  <button id="cmd">⌘</button>
+  <button id="ctrlk">Ctrl</button>
+  <button id="throttle">限速</button>
+  <button id="tabk">Tab</button>
+  <button id="esck">Esc</button>
+  <button id="ctrl">Ctrl+Alt+Del</button>
+  <button id="collapse">收起</button>
+  <button id="tofloat" style="display:none">浮窗</button>
+  </div>
+</div>
+<!-- 软键盘入口：Android/iOS 的输入法只往可聚焦的表单元素送 input/composition 事件，
+     noVNC 的键盘监听挂在 canvas 上、只认物理键盘的 keydown，所以手机上必须自己搭这一层。 -->
+<input id="kbd" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+       inputmode="text" enterkeyhint="send" aria-hidden="true"
+       style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;
+              border:0;padding:0;background:transparent;color:transparent;z-index:5;">
+<div id="login">
+  <form id="f">
+    <strong>连接 m1 桌面</strong>
+    <input id="user" placeholder="macOS 账号（留空则用 VNC 密码）" autocomplete="username">
+    <input id="pw" type="password" placeholder="密码" autocomplete="current-password">
+    <label id="remember-row"><input id="remember" type="checkbox" checked> 记住密码</label>
+    <button type="submit">连接</button>
+  </form>
+</div>
+<script type="module">
+import RFB from './core/rfb.js';
+
+/**
+ * 认证方案：填了账号就走苹果的 ARD 认证（30），否则只认标准 VNC 认证（2）。
+ *
+ * 为什么收窄：服务端列表实测是 [30, 33, 36, 2, 35]，noVNC 按**服务端顺序**挑第一个它支持的
+ * 类型。33/36/35 是苹果私有类型（noVNC 未实现），能用的只有 30 和 2：30 要 macOS 账号+密码
+ * （锁屏时才有登录窗口），2 只要 VNC 密码（会话已解锁时可用）。
+ */
+/**
+ * 帧请求节流。链路只有 2–3 Mbps 且有丢包时，noVNC 一收到画面就立刻请求下一帧，
+ * 服务端就按"能发多少发多少"猛灌，队列越堆越长（实测延迟 2→10 秒）。
+ * 这里把请求频率限制住：服务端的脏区是累积的，晚一点请求照样拿到最新一帧。
+ */
+let fpsCap = 0;                 // 0 = 不限速
+let _reqLast = 0, _reqTimer = null, _reqArgs = null;
+function installThrottle(RFB) {
+  if (RFB.messages.__hlThrottled) return;   // 重连会再调一次，别把壳套成两层
+  RFB.messages.__hlThrottled = true;
+  const orig = RFB.messages.fbUpdateRequest;
+  RFB.messages.fbUpdateRequest = function (sock, incremental, x, y, w, h) {
+    if (!fpsCap) return orig.call(RFB.messages, sock, incremental, x, y, w, h);
+    _reqArgs = [sock, incremental, x, y, w, h];
+    const now = performance.now();
+    const gap = 1000 / fpsCap;
+    const wait = Math.max(0, gap - (now - _reqLast));
+    if (wait === 0) {
+      _reqLast = now;
+      return orig.call(RFB.messages, sock, incremental, x, y, w, h);
+    }
+    if (_reqTimer) return;      // 已经排了一次，别叠加
+    _reqTimer = setTimeout(() => {
+      _reqTimer = null;
+      _reqLast = performance.now();
+      const a = _reqArgs;
+      if (a) orig.call(RFB.messages, a[0], a[1], a[2], a[3], a[4], a[5]);
+    }, wait);
+  };
+}
+
+let allowArd = false;
+class CredRFB extends RFB {
+  _isSupportedSecurityType(type) { return type === 1 || type === 2 || (allowArd && type === 30); }
+}
+
+const q = new URLSearchParams(location.search);
+// 省流：16 位色（每像素 2 字节）。跨了 reload 生效，因为色深在 ServerInit 时就定了。
+const wsPath = q.get('ws') || 'ws';
+// 去哪台机器：网关白名单里的名字（m1 默认 / m4）。页面与画面必须去同一台，所以 WS 这一跳
+// 把 target 一起带上 —— 少了它，点「远程桌面 · m4」会看到 m1 的桌面，而且看不出问题在哪。
+const target = (q.get('target') || '').trim().toLowerCase();
+const targetQ = target && target !== 'm1' ? `?target=${encodeURIComponent(target)}` : '';
+// 页面标题与登录框都说清楚"连的是哪台"：两张卡打开的是同一份页面，
+// 只写 m1 会让 owner 在 m4 的窗口里看到"连接 m1 桌面"（2026-11-02 实测）。
+const machineLabel = (target && target !== 'm1') ? target.toUpperCase() : 'm1';
+document.title = `${machineLabel} 桌面`;
+{
+  const strong = document.querySelector('#login strong');
+  if (strong) strong.textContent = `连接 ${machineLabel} 桌面`;
+}
+const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+// noVNC 自己拼 `ws(s)://host:port/path`，给它带端口的完整地址会重复拼，所以只给 path。
+const sameOrigin = `${proto}://${location.host}${location.pathname.replace(/\/[^/]*$/, '/')}${wsPath}${targetQ}`;
+// 直连（IPv6）：页面还是从网关取（小、只有一次），但画面这条流走 `?direct=wss://[v6]:port/websockify`，
+// 绕开 VPS 与前置代理两跳。地址由网关下发（/api/v1/vnc/url 的 direct[].ws），页面不自己拼。
+// 只认 ws/wss 绝对地址：别的一律忽略，退回同源路径。
+const directRaw = (q.get('direct') || '').trim();
+// 宿主算过本机网卡：`dev6` 存在但为空 = 这台设备没有公网 IPv6。
+// 那种情况下 direct 一定连不上，直接忽略，省掉一次注定失败的握手。
+const dev6 = (q.get('dev6') || '').trim();
+const dev4 = (q.get('dev4') || '').trim();
+const knownNoV6 = q.has('dev6') && !dev6;
+const direct = (!knownNoV6 && /^wss?:\/\/[A-Za-z0-9.\-\[\]:]+(\/\S*)?$/.test(directRaw)) ? directRaw : '';
+let url = direct || sameOrigin;
+// 直连不通时自动退回同源那条（中继允许列表变了、手机换了前缀）：只退一次，
+// 不退的话用户看到的就是"一直连接中"，而且他不知道该点哪儿。
+let onDirect = !!direct, fellBack = false, everConnected = false;
+// 把本机网络说清楚：能直连就显示地址，不能就提示"可能影响体验"。
+// 为什么放在页面上而不是弹窗：用户是在这里感觉到卡的，提示要贴着画面。
+(function renderNetInfo() {
+  const el = document.getElementById('netinfo');
+  if (!el || !q.has('dev6')) return;
+  // 换一台机器就不再谈"本机 IPv6"：m4 根本没有 IPv6 直连这条路（它的可达性在 VPS 那条
+  // tailnet 转发上），把"延迟可能明显更高"挂在它是误导 —— 那句话是给 m1 的手机侧直连用的。
+  if (target && target !== 'm1') {
+    el.textContent = `${machineLabel} 没有 IPv6 直连 · 画面经网关转发（tailnet）`;
+    el.className = 'show';
+    setTimeout(() => { el.className = ''; }, 8000);
+    return;
+  }
+  if (dev6) {
+    el.textContent = `本机 IPv6 ${dev6} · 画面走直连`;
+    el.className = 'show ok';
+    setTimeout(() => { el.className = ''; }, 6000);
+  } else {
+    el.textContent = `本机没有公网 IPv6${dev4 ? '（当前 ' + dev4 + '）' : ''}` +
+                     ` · 直连不可用，画面走网关、延迟可能明显更高`;
+    el.className = 'show warn';
+    setTimeout(() => { el.className = ''; }, 12000);
+  }
+})();
+
+// 「浮窗」只对宿主 App 有意义（浏览器里没有会话可保）；有桥才显示。
+if (window.hermeslink && typeof window.hermeslink.ui === 'function') {
+  const tf = document.getElementById('tofloat');
+  tf.style.display = 'block';
+  tf.addEventListener('click', () => { try { window.hermeslink.ui({ float: true }); } catch (e) {} });
+}
+
+const status = document.getElementById('status');
+const bar = document.getElementById('bar');
+const screen = document.getElementById('screen');
+const view = document.getElementById('view');
+let rfb = null;
+
+function setStatus(s) { status.textContent = s; }
+
+// ---------------------------------------------------------------- 视图变换（缩放/平移）
+// 为什么自己做而不是用 noVNC 的 scaleViewport：它只有"适配"和"1:1"两种状态，手机上真正需要的
+// 是"任意缩放 + 拖动查看局部"，而 fit 只是其中一档。
+let scale = 1, tx = 0, ty = 0;
+const MIN_SCALE = 0.2, MAX_SCALE = 8;
+
+function apply() {
+  view.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+}
+
+function fbSize() {
+  const c = view.querySelector('canvas');
+  return c ? { w: c.width, h: c.height } : null;
+}
+
+function fit() {
+  const fb = fbSize();
+  if (!fb || !fb.w) return;
+  const s = Math.min(screen.clientWidth / fb.w, screen.clientHeight / fb.h);
+  scale = s;
+  tx = (screen.clientWidth - fb.w * s) / 2;
+  ty = (screen.clientHeight - fb.h * s) / 2;
+  apply();
+}
+
+function zoomAt(factor, cx, cy) {
+  const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * factor));
+  if (next === scale) return;
+  // 以 (cx, cy) 为不动点缩放：先换到内容坐标，再按新比例反推平移。
+  const k = next / scale;
+  tx = cx - (cx - tx) * k;
+  ty = cy - (cy - ty) * k;
+  scale = next;
+  apply();
+}
+
+// 手势分层：**单指留给 noVNC**（那是鼠标点击/拖动），只有双指才归我们做缩放+平移。
+// 早先的实现把 pointerdown 也接管、还给 #view 设了 pointer capture，结果 noVNC 收不到点击、
+// 也拿不到键盘焦点 —— 现象就是"画面有了、但没法输入"。
+// ---------------------------------------------------------------- 本地指针
+// Apple 的屏幕共享服务端不推 cursor 形状（RFB 的 Cursor pseudo-encoding 不实现），
+// 所以指针只能本地画。位置取手指位置、画在屏幕坐标系里 —— 缩放/平移都不需要换算，
+// 换算只发生在"把坐标发给服务端"那一步（见 cssToFb）。
+const cursorEl = document.getElementById('cursor');
+let cursorHide = null, lastFb = null;
+
+/** 屏幕像素 → 帧缓冲像素的比值：缩放是 CSS transform，rect 会变，canvas.width 不会。 */
+function cssToFb() {
+  const c = view.querySelector('canvas');
+  if (!c) return 1;
+  const r = c.getBoundingClientRect();
+  return r.width > 0 ? c.width / r.width : 1;
+}
+
+function moveCursor(e) {
+  if (!cursorEl) return;
+  cursorEl.classList.add('on');
+  cursorEl.style.left = e.clientX + 'px';
+  cursorEl.style.top = e.clientY + 'px';
+  const c = view.querySelector('canvas');
+  if (c) {
+    const r = c.getBoundingClientRect(), k = cssToFb();
+    lastFb = {
+      x: Math.round(Math.min(Math.max((e.clientX - r.left) * k, 0), c.width - 1)),
+      y: Math.round(Math.min(Math.max((e.clientY - r.top) * k, 0), c.height - 1)),
+    };
+  }
+  clearTimeout(cursorHide);
+  // 抬手后留 2.5s：短到不碍事，长到够看清"刚才点的是哪儿"。
+  cursorHide = setTimeout(() => cursorEl.classList.remove('on'), 2500);
+}
+
+// passive：绝不 preventDefault、绝不碰焦点 —— 触摸序列要完整交给 noVNC
+// （上一轮就是在这里抢了 pointerdown + setPointerCapture，导致点不动）。
+for (const ev of ['pointerdown', 'pointermove', 'pointerup']) {
+  screen.addEventListener(ev, moveCursor, { passive: true });
+}
+
+let pointers = new Map();
+let startDist = 0, startScale = 1, startMid = { x: 0, y: 0 }, startT = { x: 0, y: 0 };
+
+view.addEventListener('pointerdown', e => {
+  // 这里**绝对不要**碰焦点：一旦输入法起来，触摸序列会被系统打断（pointercancel），
+  // noVNC 就收不到点击 —— 实测现象就是"点一下弹键盘、但屏幕点不动"。
+  // 需要打字时用工具栏的「键盘」按钮。
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    startDist = Math.hypot(a.x - b.x, a.y - b.y);
+    startScale = scale;
+    startMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    startT = { x: tx, y: ty };
+  }
+});
+
+view.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId) || pointers.size < 2 || startDist === 0) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const [a, b] = [...pointers.values()];
+  const dist = Math.hypot(a.x - b.x, a.y - b.y);
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, startScale * (dist / startDist)));
+  const k = next / startScale;
+  tx = mid.x - (startMid.x - startT.x) * k;
+  ty = mid.y - (startMid.y - startT.y) * k;
+  scale = next;
+  apply();
+  e.preventDefault();
+}, { passive: false });
+
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) startDist = 0;
+  // 松手后把焦点交给 noVNC：没有它，软键盘永远不弹出来。
+}
+view.addEventListener('pointerup', endPointer);
+view.addEventListener('pointercancel', endPointer);
+
+// 桌面端：滚轮缩放（触控板捏合也会走这里）。
+view.addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;   // 普通滚动交给 noVNC 自己决定
+  e.preventDefault();
+  zoomAt(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX, e.clientY);
+}, { passive: false });
+
+// ---------------------------------------------------------------- 全屏 / 横屏
+// 优先走宿主桥（Android 需要它来锁方向、隐藏系统栏）；宿主不支持时退回浏览器 Fullscreen API。
+function bridge() {
+  return (window.hermeslink && typeof window.hermeslink.ui === 'function') ? window.hermeslink : null;
+}
+
+// 全屏状态自己记：WebView 里 document.fullscreenElement 永远是 null（没有
+// WebChromeClient.onShowCustomView 就不会进入 HTML5 全屏），拿它当按钮状态会让
+// 按钮永远"没打开"，于是每次点都是在请求打开 —— 用户看到的就是"全屏不可用"。
+let fsOn = false;
+
+async function setFullscreen(on) {
+  fsOn = !!on;
+  const b = bridge();
+  if (b) {
+    try { await b.ui({ fullscreen: fsOn }); } catch (e) { /* 宿主不支持就继续用 API 兜底 */ }
+  }
+  if (!b && document.documentElement.requestFullscreen) {
+    if (fsOn) await document.documentElement.requestFullscreen().catch(() => {});
+    else if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  }
+  document.getElementById('full').classList.toggle('on', fsOn);
+  // 全屏时顶栏改成左侧抽屉：否则它压住 macOS 菜单栏，而全屏恰恰最需要看菜单栏。
+  document.body.classList.toggle('drawer', fsOn);
+  if (!fsOn) document.getElementById('bar').classList.remove('open');
+  setTimeout(fit, 300);   // 尺寸变了，重新适配
+}
+
+// 浏览器里全屏可能被 Esc 退出，状态要跟上（宿主桥那条路不受影响）。
+document.addEventListener('fullscreenchange', () => {
+  if (!bridge()) { fsOn = !!document.fullscreenElement; document.getElementById('full').classList.toggle('on', fsOn); }
+});
+
+// 抽屉把手：点一下滑出；4 秒没有任何操作自动收回（全屏时画面要尽量干净）。
+(function wireHandle() {
+  const handle = document.getElementById('handle');
+  const bar = document.getElementById('bar');
+  let hideTimer = null;
+  // open 与 drawer-open 一起切：前者管面板滑出，后者管把手退场（把手压着面板左边缘）。
+  const setOpen = (on) => {
+    bar.classList.toggle('open', on);
+    document.body.classList.toggle('drawer-open', on);
+    clearTimeout(hideTimer);
+    if (on) hideTimer = setTimeout(() => setOpen(false), 4000);
+  };
+  handle.addEventListener('click', (e) => { e.stopPropagation(); setOpen(!bar.classList.contains('open')); });
+  document.getElementById('collapse').addEventListener('click', () => setOpen(false));
+  // 面板里的任何一次点击都重新计时：正在连续操作时不该被收走。
+  bar.addEventListener('pointerdown', () => { if (bar.classList.contains('open')) setOpen(true); });
+})();
+
+async function setOrientation(want) {
+  const b = bridge();
+  if (b) {
+    try { await b.ui({ orientation: want }); return true; } catch (e) { /* 走 API */ }
+  }
+  // 注意：模块里的 `screen` 是那个 div，方向锁要用 window.screen。
+  if (window.screen.orientation && window.screen.orientation.lock) {
+    await window.screen.orientation.lock(want).catch(() => {});
+    return true;
+  }
+  return false;
+}
+
+let lastCreds = null;   // 只放内存：省流切换要重建会话，但不该让用户重输密码
+
+function connect(password, username) {
+  lastCreds = { password, username: username || '' };
+  document.getElementById('login')?.remove();
+  bar.classList.remove('hidden');
+  setStatus('连接中…');
+  allowArd = !!username;
+  const creds = username ? { username, password } : { password };
+  installThrottle(CredRFB);
+  rfb = new CredRFB(view, url, { credentials: creds });
+  window.__rfb = rfb;   // 诊断：脚本可直接读协商结果（认证方案、帧数）
+  // 缩放交给上面的手势层，noVNC 不再自己改 canvas 尺寸。
+  // 画面上看不到指针：苹果这套服务端通常不推 cursor 形状，noVNC 就什么都不画，
+  // 手指点哪儿看不见。开点光标，至少有个落点。
+  // noVNC 自带的点光标只在 mousemove 时闪一下，手指抬起就没了，用户没法判断"点在哪"。
+  // 改用页面自己的指针（屏幕坐标，见文件末尾的 #cursor 逻辑）。
+  rfb.showDotCursor = false;
+
+  // noVNC 的 clientToElement 给的是**元素坐标**，display.absX 只按它自己的 _scale（这里是 1）换算；
+  // 而缩放是作用在 #view 上的 CSS transform —— 一旦双指放大，rect 变小、canvas.width 不变，
+  // 发出去的坐标就按比例偏，现象正是"点左边、鼠标落右边"。这里按 CSS 比例补回来，
+  // 鼠标按下/移动/拖动/触摸全部走这一个缝（不是另写一套输入）。
+  {
+    const d = rfb._display;
+    if (d) {
+      const ax = d.absX.bind(d), ay = d.absY.bind(d);
+      d.absX = (x) => ax(x * cssToFb());
+      d.absY = (y) => ay(y * cssToFb());
+    }
+  }
+  rfb.scaleViewport = false;
+  rfb.resizeSession = false;
+  rfb.clipViewport = false;
+  rfb.dragViewport = false;
+
+  // 会话读数：黑屏时要能分清"服务端没发帧"和"发了没画出来" —— 这两个方向的修法相反。
+  // 数帧靠包住 _framebufferUpdate（noVNC 没有公开事件），尺寸取 ServerInit 落到 canvas 的值。
+  let frames = 0;
+  // 帧率与解码耗时：帧间隔≈解码耗时 → 卡在手机解码；间隔远大于解码 → 卡在 m1 编码/带宽。
+  let lastFrameAt = 0, sumInterval = 0, nInterval = 0, sumDecode = 0, nDecode = 0;
+  const origUpdate = rfb._framebufferUpdate?.bind(rfb);
+  if (origUpdate) {
+    rfb._framebufferUpdate = () => {
+      const t0 = performance.now();
+      const ret = origUpdate();
+      sumDecode += performance.now() - t0; nDecode += 1;
+      const now = performance.now();
+      if (lastFrameAt) { sumInterval += now - lastFrameAt; nInterval += 1; }
+      lastFrameAt = now;
+      frames += 1;
+      return ret;
+    };
+  }
+  // 绘制耗时：decodeMs 只量到"解码成 ImageData"，画到 canvas（putImageData + 缩放合成）
+  // 是另一段开销 —— 和 AVNC 的差距主要在这里，不分开量就只能猜。
+  let sumPaint = 0, nPaint = 0;
+  {
+    const dctx = rfb._display?._drawCtx;
+    if (dctx && !dctx.__hlPaint) {
+      const op = dctx.putImageData.bind(dctx);
+      dctx.__hlPaint = true;
+      dctx.putImageData = (...a) => {
+        const t0 = performance.now();
+        const ret = op(...a);
+        sumPaint += performance.now() - t0; nPaint += 1;
+        return ret;
+      };
+    }
+  }
+  // 实时状态：下行码率、上行、收到的帧率。数字都来自已有的计数器，不额外探测。
+  const liveEl = document.getElementById('live');
+  let statsTimer = null;
+  const startStats = () => {
+    if (statsTimer) return;
+    let last = { t: performance.now(), rx: rxBytes, tx: txBytes, f: frames };
+    statsTimer = setInterval(() => {
+      const now = performance.now(), dt = (now - last.t) / 1000;
+      if (dt <= 0) return;
+      const mbps = (rxBytes - last.rx) * 8 / 1e6 / dt;
+      const kbps = (txBytes - last.tx) * 8 / 1e3 / dt;
+      const fps = (frames - last.f) / dt;
+      last = { t: now, rx: rxBytes, tx: txBytes, f: frames };
+      liveEl.textContent = `↓${mbps.toFixed(1)}M ↑${kbps.toFixed(0)}k · ${fps.toFixed(1)}fps`;
+    }, 1000);
+  };
+  const stopStats = () => {
+    clearInterval(statsTimer); statsTimer = null; liveEl.textContent = '—';
+  };
+
+  let lastError = '';
+  // 真实带宽：数 WebSocket 收到的字节。没有它，"卡"只能靠感觉，没法判断是带宽还是解码。
+  let rxBytes = 0, txBytes = 0;
+  const attachMeter = () => {
+    const ws = rfb?._sock?._websocket;
+    if (!ws || ws.__hlMetered) return;
+    ws.__hlMetered = true;
+    ws.addEventListener('message', ev => {
+      const d = ev.data;
+      rxBytes += (typeof d === 'string') ? d.length : (d.byteLength || 0);
+    });
+    // 发出去的字节也数：一次按键 = 8 字节的 KeyEvent，能证明"键真的写到线上了"。
+    const origSend = ws.send.bind(ws);
+    ws.send = (data) => {
+      txBytes += (typeof data === 'string') ? data.length : (data.byteLength || data.size || 0);
+      return origSend(data);
+    };
+  };
+  setTimeout(attachMeter, 500);
+  // 记下服务端实际用的编码：raw 在一帧 700 万像素时是灾难，zrle/tight 才是能用的档。
+  let lastEncoding = null;
+  const origRect = rfb._handleRect?.bind(rfb);
+  if (origRect) {
+    rfb._handleRect = (x, y, w, h, encoding) => { lastEncoding = encoding; return origRect(x, y, w, h, encoding); };
+  }
+  // 画面统计：帧在流但屏幕是黑时，要分清"帧本身全黑"和"收到了没画出来"。
+  // 采样 canvas 像素（noVNC 用 2D canvas，可读），报平均亮度和非黑像素占比。
+  const pixels = () => {
+    const c = view.querySelector('canvas');
+    if (!c) return { bright: null, nonBlack: null };
+    try {
+      const ctx = c.getContext('2d');
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      const step = 4 * 97;   // 稀疏采样，别为了诊断自己卡住
+      let sum = 0, n = 0, lit = 0;
+      for (let i = 0; i + 2 < d.length; i += step) {
+        const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+        sum += l; n += 1; if (l > 8) lit += 1;
+      }
+      return { bright: n ? Math.round(sum / n) : null, nonBlack: n ? +(lit / n).toFixed(3) : null };
+    } catch (e) {
+      return { bright: 'unreadable', nonBlack: String(e).slice(0, 40) };
+    }
+  };
+  const report = () => {
+    const c = view.querySelector('canvas');
+    const body = JSON.stringify({
+      w: c ? c.width : 0, h: c ? c.height : 0, frames,
+      scheme: rfb?._rfbAuthScheme ?? null, enc: lastEncoding,
+      // 服务端是否支持 RFB 改分辨率（ExtendedDesktopSize）：false 就说明只能改 m1 的显示设置。
+      depth: rfb?._fbDepth ?? null, rxKB: Math.round(rxBytes / 1024), txB: txBytes,
+      fps: nInterval ? +(1000 / (sumInterval / nInterval)).toFixed(1) : null,
+      rafLagMs: rafN ? +(rafLagSum / rafN).toFixed(1) : null,
+      flipLagMs,
+      fpsCap,
+      decodeMs: nDecode ? +(sumDecode / nDecode).toFixed(1) : null,
+      // 指针换算的自检读数：cssScale 是 CSS 缩放，ptr* 是"这一下换算出的帧缓冲坐标"。
+      // 放大后点画面四角，读数应贴着 0 或 w-1 —— 偏了就说明换算错了。
+      cssScale: +cssToFb().toFixed(3), ptrX: lastFb ? lastFb.x : null, ptrY: lastFb ? lastFb.y : null,
+      dev6: dev6 || null, dev4: dev4 || null,
+      // 同一套探针同时服务两台机器：没有这一项，m1 与 m4 的读数会在 journal 里混成一堆。
+      target: target || 'm1',
+      // 抽屉几何：手机上"只能看到一行"这类问题，只有拿到真实宽高才判得准（vh 与 CSS 视口
+      // 在横屏 WebView 里不一定是我们以为的那个数）。
+      drawer: (() => {
+        const b = document.getElementById('bar');
+        if (!b || !document.body.classList.contains('drawer')) return null;
+        const r = b.getBoundingClientRect();
+        return { open: b.classList.contains('open'), w: Math.round(r.width), h: Math.round(r.height),
+                 vw: innerWidth, vh: innerHeight, scroll: b.scrollHeight > b.clientHeight + 1 };
+      })(),
+      paintMs: nPaint ? +(sumPaint / nPaint).toFixed(1) : null, paintN: nPaint,
+      canResize: !!rfb?._supportsSetDesktopSize, error: lastError,
+      // 走的哪条腿：direct=true 表示画面走 IPv6 直连；fallback=true 表示直连没通、已退回网关。
+      direct: onDirect, directFallback: fellBack, ...pixels(),
+      fullscreen: !!document.fullscreenElement, scale: +scale.toFixed(2),
+      // 输入诊断：焦点落在谁身上、收到几次输入、发了几个按键 —— 三者一起看才分得清
+      // "没聚焦"、"聚焦了没输入法"、"输入法给了字但没发出去"。
+      active: (document.activeElement && (document.activeElement.id || document.activeElement.tagName)) || 'none',
+      focusHits, keysSent, lastInputAgo: lastInputAt ? Date.now() - lastInputAt : null,
+      ua: navigator.userAgent.slice(0, 90),
+    });
+    fetch('probe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+      .catch(() => {});
+  };
+  rfb.addEventListener('connect', () => {
+    const c = view.querySelector('canvas');
+    everConnected = true;
+    saveCredential();
+    startStats();
+    setStatus(`已连接 ${c ? c.width + '×' + c.height : ''}`.trim());
+    fit();
+    reportNow = report;
+    setTimeout(report, 6000);
+    setTimeout(report, 20000);
+  });
+  rfb.addEventListener('disconnect', e => {
+    stopStats();
+    // 一次都没连上就断了：直连这条腿不通（TLS 被拒 / 中继按源前缀拒绝 / 地址已过期）。
+    // 退回网关那条链路，同一份凭据，不打扰用户。
+    if (!everConnected && onDirect && !fellBack) {
+      fellBack = true; onDirect = false;
+      url = sameOrigin;
+      setStatus('直连不通，切回网关…');
+      const c = lastCreds || { password: '', username: '' };
+      connect(c.password, c.username);
+      return;
+    }
+    setStatus('已断开' + (e.detail.clean ? '' : '（异常）'));
+  });
+  rfb.addEventListener('credentialsrequired', e => {
+    // 走到这里说明服务端没给出可用的密码认证（只剩 ARD 账号认证），说清楚该做什么，
+    // 而不是让用户对着"需要密码"反复输入。
+    const types = e.detail?.types || [];
+    setStatus(types.includes('username')
+      ? '这一端只接受账号认证：在上面填 macOS 账号 + 密码'
+      : '需要密码');
+  });
+  rfb.addEventListener('securityfailure', e => { lastError = e.detail.reason || 'auth'; setStatus('认证失败：' + lastError); });
+}
+
+// ---------------------------------------------------------------- 手机输入
+// 输入法只产生 input/composition，不产生带 keysym 的 keydown；这里把文本按字符转成 X11 keysym
+// 发给 noVNC（ASCII 直接用码位，其余用 Unicode keysym 0x01000000|码位）。
+const kbd = document.getElementById('kbd');
+const held = new Map();
+
+let keysSent = 0, lastInputAt = 0, focusHits = 0;
+// 粘滞修饰键：软键盘发不出 ⌘/Ctrl，但保存、复制这类操作必须有。按下按钮后只管一次按键。
+const MODIFIERS = { cmd: 0xffeb /* Meta_L */, ctrl: 0xffe3 /* Control_L */ };
+let stickyMod = null;
+// 渲染流水线积压：requestAnimationFrame 的回调延迟。正常 16ms；秒级 = 手机合成器跟不上，
+// 这时"网络已经收到帧但屏幕没刷新"，键盘鼠标也会有同样的滞后感。
+let rafLagSum = 0, rafN = 0;
+(function rafLoop() {
+  const t0 = performance.now();
+  requestAnimationFrame(() => {
+    rafLagSum += performance.now() - t0;
+    rafN += 1;
+    setTimeout(rafLoop, 200);
+  });
+})();
+// 端到端延迟：菜单栏时钟每分钟整点必变，采样右上角那块区域，
+// "看到变化"的时刻减去本地整分 = 整条链路的延迟（不用肉眼估）。
+let flipLagMs = null, lastClockSig = null;
+setInterval(() => {
+  const c = view.querySelector('canvas');
+  if (!c || !c.width) return;
+  try {
+    const t = document.createElement('canvas');
+    t.width = 4; t.height = 4;
+    const tctx = t.getContext('2d', { willReadFrequently: true });
+    tctx.drawImage(c, c.width - 200, 6, 190, 36, 0, 0, 4, 4);
+    const d = tctx.getImageData(0, 0, 4, 4).data;
+    let sig = 0;
+    for (let i = 0; i < d.length; i += 4) sig += d[i] + d[i + 1] + d[i + 2];
+    if (lastClockSig !== null && Math.abs(sig - lastClockSig) > 24) {
+      const msIntoMinute = Date.now() % 60000;
+      // 只信整分附近的跳变（其它变化可能是别的东西飘过）
+      if (msIntoMinute < 6000 || msIntoMinute > 54000) {
+        flipLagMs = msIntoMinute < 6000 ? Math.round(msIntoMinute) : Math.round(msIntoMinute - 60000);
+      }
+    }
+    lastClockSig = sig;
+  } catch (e) { /* canvas 还没就绪 */ }
+}, 120);
+let reportNow = () => {};   // connect() 里赋值，输入后补报一次
+function sendKeysym(keysym) {
+  keysSent += 1; lastInputAt = Date.now();
+  if (!rfb) return;
+  const mod = stickyMod ? MODIFIERS[stickyMod] : null;
+  if (mod) {
+    rfb.sendKey(mod, '', true);
+    rfb.sendKey(keysym, '', true);
+    rfb.sendKey(keysym, '', false);
+    rfb.sendKey(mod, '', false);
+    clearSticky();
+  } else {
+    rfb.sendKey(keysym, '', true);
+    rfb.sendKey(keysym, '', false);
+  }
+}
+
+function clearSticky() {
+  stickyMod = null;
+  document.getElementById('cmd')?.classList.remove('on');
+  document.getElementById('ctrlk')?.classList.remove('on');
+}
+
+function toggleSticky(which) {
+  stickyMod = (stickyMod === which) ? null : which;
+  document.getElementById('cmd').classList.toggle('on', stickyMod === 'cmd');
+  document.getElementById('ctrlk').classList.toggle('on', stickyMod === 'ctrl');
+  kbd.focus({ preventScroll: true });
+}
+
+function flushText(text) {
+  for (const ch of text) {
+    const cp = ch.codePointAt(0);
+    sendKeysym(cp < 0x7f ? cp : (0x01000000 | cp));
+  }
+}
+
+kbd.addEventListener('input', () => {
+  const v = kbd.value;
+  kbd.value = '';
+  flushText(v);
+});
+
+kbd.addEventListener('keydown', e => {
+  const map = {
+    Backspace: 0xff08, Return: 0xff0d, Enter: 0xff0d, Tab: 0xff09, Escape: 0xff1b,
+    ArrowLeft: 0xff51, ArrowUp: 0xff52, ArrowRight: 0xff53, ArrowDown: 0xff54,
+    Delete: 0xffff, Home: 0xff50, End: 0xff57,
+  };
+  const ks = map[e.key];
+  if (!ks) return;
+  e.preventDefault();
+  if (held.has(e.key)) return;
+  held.set(e.key, true);
+  if (rfb) rfb.sendKey(ks, '', true);
+  setTimeout(() => { if (rfb) rfb.sendKey(ks, '', false); held.delete(e.key); }, 30);
+});
+
+kbd.addEventListener('focus', () => { focusHits += 1; });
+kbd.addEventListener('input', () => { setTimeout(() => reportNow(), 400); });
+const thr = document.getElementById('throttle');
+thr.addEventListener('click', () => {
+  fpsCap = fpsCap ? 0 : 3;
+  thr.classList.toggle('on', fpsCap > 0);
+  thr.textContent = fpsCap ? `限速 ${fpsCap}fps` : '限速';
+});
+document.getElementById('tabk').addEventListener('click', () => { sendKeysym(0xff09); kbd.focus({ preventScroll: true }); });
+document.getElementById('esck').addEventListener('click', () => { sendKeysym(0xff1b); kbd.focus({ preventScroll: true }); });
+document.getElementById('cmd').addEventListener('click', () => toggleSticky('cmd'));
+document.getElementById('ctrlk').addEventListener('click', () => toggleSticky('ctrl'));
+document.getElementById('keys').addEventListener('click', async () => {
+  kbd.focus({ preventScroll: true });
+  const b = (window.hermeslink && typeof window.hermeslink.ui === 'function') ? window.hermeslink : null;
+  if (b) { try { await b.ui({ keyboard: true }); } catch (e) { /* 宿主没有这条就只靠 DOM 焦点 */ } }
+});
+
+// 凭据填充：App 里的密码框不能靠系统密码库（自签直连原点不释放密码，选完也不填），
+// 所以密码存在 App 自己的加密存储里（hermeslink.credentials：Keystore 加密、按小程序隔离）。
+// 保存发生在**连接成功之后**：输错的密码不该被记住。
+const CRED_KEY = 'vnc';
+// 提交那一刻的勾选状态：connect() 会把整个 #login 从 DOM 里摘掉，之后就读不到复选框了。
+let rememberWanted = true;
+const credBridge = (window.hermeslink && window.hermeslink.credentials) ? window.hermeslink : null;
+
+async function loadCredential() {
+  if (!credBridge) return;
+  try {
+    const r = await credBridge.credentials.get(CRED_KEY);
+    const raw = (r && r.value) || '';
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    const user = document.getElementById('user');
+    const pw = document.getElementById('pw');
+    if (user && saved.user) user.value = saved.user;
+    if (pw && typeof saved.password === 'string' && saved.password) pw.value = saved.password;
+  } catch (e) { /* 没存过 / 旧格式：照常手填 */ }
+}
+
+async function saveCredential() {
+  if (!credBridge || !lastCreds) return;
+  try {
+    if (!rememberWanted) { await credBridge.credentials.remove(CRED_KEY); return; }
+    await credBridge.credentials.set(CRED_KEY, JSON.stringify({
+      user: lastCreds.username || '',
+      password: lastCreds.password || '',
+    }));
+  } catch (e) { /* 存不下就每次手填，连接不受影响 */ }
+}
+
+loadCredential();
+
+document.getElementById('f').addEventListener('submit', ev => {
+  ev.preventDefault();
+  rememberWanted = !!document.getElementById('remember')?.checked;
+  connect(document.getElementById('pw').value, (document.getElementById('user')?.value || '').trim());
+});
+document.getElementById('fit').addEventListener('click', fit);
+document.getElementById('one').addEventListener('click', () => {
+  const fb = fbSize();
+  if (!fb) return;
+  scale = 1;
+  tx = (screen.clientWidth - fb.w) / 2;
+  ty = (screen.clientHeight - fb.h) / 2;
+  apply();
+});
+document.getElementById('in').addEventListener('click', () => zoomAt(1.25, screen.clientWidth / 2, screen.clientHeight / 2));
+document.getElementById('out').addEventListener('click', () => zoomAt(1 / 1.25, screen.clientWidth / 2, screen.clientHeight / 2));
+document.getElementById('rot').addEventListener('click', async e => {
+  const btn = e.currentTarget;
+  const wantLandscape = !btn.classList.contains('on');
+  await setOrientation(wantLandscape ? 'landscape' : 'portrait');
+  btn.classList.toggle('on', wantLandscape);
+  btn.textContent = wantLandscape ? '竖屏' : '横屏';
+  setTimeout(fit, 400);
+});
+document.getElementById('full').addEventListener('click', () => setFullscreen(!fsOn));
+document.getElementById('ctrl').addEventListener('click', () => { if (rfb) rfb.sendCtrlAltDel(); });
+window.addEventListener('resize', () => fit());
+</script>
+</body>
+</html>

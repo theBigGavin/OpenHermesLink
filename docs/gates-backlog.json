@@ -1,0 +1,66 @@
+{
+ "area": "gates",
+ "updated": "2026-11-01T20:47:20+0800",
+ "items": [
+  {
+   "id": "G1",
+   "pri": 1,
+   "area": "测试基础设施",
+   "title": "Store.history() 增加必填 node_id 后，7 个门禁文件 9 处调用没跟上",
+   "evidence": "sweep 20261101-185546：device_client_at_order / cold_start_long_chat / diagnostics_snapshot / forward / remote_input / typewriter 六道以 TypeError: Store.history() missing 1 required keyword-only argument 崩掉，pass=0/1",
+   "probe": "grep -rn '\\.history(' gw/tests/*.py | grep -v node_id= | wc -l",
+   "probe_now": 9,
+   "acceptance": "上述 6 道门禁不再出现 TypeError，且各自 pass/fail 行有真实读数（不再是 PASS count: 0）",
+   "iter": "it-20261101-2047-0.7.30",
+   "status": "open"
+  },
+  {
+   "id": "G2",
+   "pri": 1,
+   "area": "测试基础设施",
+   "title": "R6 设置改版（列表+二级页）后的门禁导航夹具",
+   "evidence": "device_list 3/18、device_nav 2/11、device_settings_ime 4/10、device_storage_cleanup 5/14、device_notification_quiet 0/1、device_approval_shade 8/11；屏幕证据是停在设置列表/未配置",
+   "probe": "python3 tools/gate_fixture_map.py --check; grep -c '未配置' gw/tests/*.py",
+   "probe_now": "--check=0 但实际导航仍错（工具只查文案，不查层级）",
+   "acceptance": "这 6 道全绿；device_pairing 10/10 与 device_list ≥18/18 同时成立",
+   "iter": "it-20261101-2047-0.7.30",
+   "status": "open"
+  },
+  {
+   "id": "G3",
+   "pri": 2,
+   "area": "测试基础设施",
+   "title": "基线类红：token_hygiene 273 vs 基线 172、e2e_test KeyError nodes_online、crosstalk 连接被重置",
+   "evidence": "token_hygiene_test: raw dp/sp in UI 273 across 20 files (baseline 172) REGRESSION；e2e_test KeyError: 'nodes_online'；crosstalk_regression_test ClientConnectionResetError",
+   "probe": "python3 gw/tests/token_hygiene_test.py 2>&1 | tail -3",
+   "probe_now": "273 vs 172",
+   "acceptance": "三类各有一条可复跑读数：token 基线重定并写明增长来源、e2e_test 恢复 14/14、crosstalk 连续 3 次不重置",
+   "iter": "it-20261101-2047-0.7.30",
+   "status": "open"
+  },
+  {
+   "id": "B1",
+   "pri": 1,
+   "area": "产品",
+   "title": "bob 常驻球最小态（球/状态灯/收进顶栏）",
+   "evidence": "Kotlin 侧零实现（grep -ri bob app/src/main 只命中字体文件）；只有网页原型 miniapps/web/bobproto（HTTP 200）",
+   "probe": "grep -ril bob app/app/src/main/java | wc -l",
+   "probe_now": 0,
+   "acceptance": "模拟器截图：球在聊天页右下、状态灯随 isTyping 变色；几何取值全部来自 ui/DesignTokens.kt；单元测试覆盖球半径/边距/收进顶栏的判定",
+   "iter": "it-20261101-2047-0.7.30",
+   "status": "open"
+  },
+  {
+   "id": "B2",
+   "pri": 2,
+   "area": "产品",
+   "title": "bob 手势与动作清单（双击=交接确认、长按会话清单、扇出）",
+   "evidence": "同上，仅原型",
+   "probe": "grep -rn 'Bob' app/app/src/main/java | wc -l",
+   "probe_now": 0,
+   "acceptance": "单测：双击触发交接确认（不直接交接）、长按出会话清单、扇出角度与原型一致；模拟器连续截图三帧",
+   "iter": "it-20261101-2047-0.7.30",
+   "status": "open"
+  }
+ ]
+}

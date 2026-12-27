@@ -1,0 +1,10 @@
+{
+  "direction": "node",
+  "final": false,
+  "kind": "stream",
+  "node": "m1",
+  "op": "stream",
+  "profile": "owner",
+  "seq": 27606,
+  "text": "正在读取文件…"
+}

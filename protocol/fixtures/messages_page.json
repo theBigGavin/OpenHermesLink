@@ -1,0 +1,15 @@
+{
+  "messages": [
+    {
+      "at": "2026-10-30T09:12:33Z",
+      "attachments": [],
+      "direction": "node",
+      "msg_id": "m-42",
+      "node": "m1",
+      "profile": "owner",
+      "seq": 27601,
+      "text": "hi"
+    }
+  ],
+  "more": false
+}

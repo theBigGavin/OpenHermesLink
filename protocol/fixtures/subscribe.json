@@ -1,0 +1,13 @@
+{
+  "op": "subscribe",
+  "profiles": [
+    {
+      "node": "m1",
+      "profile": "owner"
+    },
+    {
+      "node": "m4",
+      "profile": "owner"
+    }
+  ]
+}

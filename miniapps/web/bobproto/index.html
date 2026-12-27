@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>bob 原型</title>
+<style>
+/* bob 原型：颜色/间距/圆角直接取 Android 的 DesignTokens（Tokens.kt），不另造数值。
+   尺寸单位 = dp（CSS px 即 dp），设备按 392×850（1080/2.75 × 2340/2.75）。 */
+:root {
+  --surface: #FFFFFF;
+  --surface-container: #F4F6F3;
+  --surface-raised: #FFFFFF;
+  --on-surface: #1A1C1A;
+  --on-surface-variant: #5C615C;
+  --primary: #3E6B35;
+  --primary-container: #DFF5D2;
+  --on-primary: #FFFFFF;
+  --attention: #B35C00;
+  --danger: #B3261E;
+  --live: #2E6B5E;
+  --outline-variant: #DDE3DB;
+
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  --radius-control: 4px;
+  --radius-field: 8px;
+  --radius-card: 12px;
+  --radius-sheet: 16px;
+
+  --row-min: 64px;
+  --row-compact: 48px;
+
+  --font: -apple-system, "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+}
+
+* { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; padding: 0; background: #6b6f6b; font-family: var(--font); }
+
+/* ---- 手机壳 ---- */
+.phone {
+  position: relative; width: 392px; height: 850px; overflow: hidden;
+  background: var(--surface); color: var(--on-surface);
+}
+.statusbar {
+  height: 46px; display: flex; align-items: flex-end; justify-content: space-between;
+  padding: 0 var(--space-md) 6px; font-size: 12px; color: var(--on-surface-variant);
+}
+.navbar {
+  height: 56px; display: flex; align-items: center; gap: var(--space-sm);
+  padding: 0 var(--space-md); font-size: 22px; font-weight: 600;
+}
+.navbar .sub { font-size: 13px; font-weight: 400; color: var(--on-surface-variant); }
+
+/* ---- 会话列表（只用来说明 bob 叠在什么上面）---- */
+.list { padding: 0 var(--space-md); }
+.row {
+  height: var(--row-min); display: flex; align-items: center; gap: var(--space-sm);
+  border-bottom: 1px solid var(--outline-variant);
+}
+.row .avatar {
+  width: 40px; height: 40px; border-radius: 20px; background: var(--primary-container);
+  color: var(--primary); display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 600;
+}
+.row .body { flex: 1; min-width: 0; }
+.row .name { font-size: 16px; }
+.row .preview {
+  font-size: 13px; color: var(--on-surface-variant); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.row .meta { text-align: right; font-size: 12px; color: var(--on-surface-variant); }
+.badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--primary); color: var(--on-primary); font-size: 11px;
+  transform: translateY(4px);
+}
+
+/* ---- bob 本体 ---- */
+.bob {
+  /* 输入框 64dp：球必须浮在它上方，否则会被 composer 压住（第一版实测被裁掉下半）*/
+  position: absolute; right: var(--space-md); bottom: 80px;
+  width: 48px; height: 48px; border-radius: 24px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,.18);
+  transition: width .18s, height .18s, border-radius .18s, opacity .25s, transform .18s, right .22s, bottom .22s;
+  z-index: 40;
+}
+.bob .pupil { width: 18px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.92); }
+.bob .ring-count {
+  position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px;
+  border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px;
+  display: flex; align-items: center; justify-content: center; padding: 0 5px;
+  border: 2px solid var(--surface);
+}
+.bob.linked { background: var(--primary); }
+.bob.running { background: var(--live); }
+.bob.reconnecting { background: var(--attention); }
+.bob.unconfigured { background: var(--outline-variant); }
+.bob.minimal { width: 14px; height: 14px; border-radius: 7px; opacity: .75; }
+.bob.minimal .pupil, .bob.minimal .ring-count { display: none; }
+.bob.holding { width: 56px; height: 56px; border-radius: 28px; }
+.bob .pulse {
+  position: absolute; inset: 0; border-radius: inherit; border: 2px solid currentColor;
+  opacity: 0; animation: pulse 2.4s ease-out infinite;
+}
+@keyframes pulse {
+  0% { transform: scale(1); opacity: .5; }
+  70% { transform: scale(1.45); opacity: 0; }
+  100% { opacity: 0; }
+}
+
+/* ---- 卡片 / 确认 ---- */
+.scrim {
+  position: absolute; inset: 0; background: rgba(10,12,10,.42); z-index: 45;
+  opacity: 0; transition: opacity .18s;
+}
+.scrim.on { opacity: 1; }
+.card {
+  position: absolute; left: var(--space-md); right: var(--space-md); z-index: 46;
+  background: var(--surface-raised); border-radius: var(--radius-sheet);
+  padding: var(--space-md); box-shadow: 0 10px 30px rgba(0,0,0,.24);
+  transform: translateY(12px); opacity: 0; transition: transform .2s, opacity .2s;
+}
+.card.on { transform: none; opacity: 1; }
+.card h3 { margin: 0 0 6px; font-size: 16px; }
+.card p { margin: 0 0 var(--space-md); font-size: 13px; color: var(--on-surface-variant); line-height: 1.5; }
+.card .actions { display: flex; gap: var(--space-xs); justify-content: flex-end; }
+.btn {
+  height: 36px; padding: 0 var(--space-md); border-radius: var(--radius-field);
+  display: inline-flex; align-items: center; font-size: 14px;
+  border: 1px solid var(--outline-variant); background: transparent; color: var(--on-surface);
+}
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* ---- 进度卡 ---- */
+.steps { display: flex; flex-direction: column; gap: 10px; margin-top: var(--space-xs); }
+.step { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--on-surface-variant); }
+.step .dot {
+  width: 18px; height: 18px; border-radius: 9px; border: 1.5px solid var(--outline-variant);
+  display: flex; align-items: center; justify-content: center; font-size: 11px; color: transparent;
+}
+.step.done .dot { background: var(--primary); border-color: var(--primary); color: #fff; }
+.step.active .dot { border-color: var(--primary); color: var(--primary); }
+.step.active { color: var(--on-surface); }
+.step.done { color: var(--on-surface); }
+
+/* ---- 建议胶囊 ---- */
+.suggest {
+  /* 贴着输入框（64dp + 8dp），宽度与输入框对齐 —— 上一版浮在半空、right 76px，被读成草稿 */
+  position: absolute; left: var(--space-md); right: var(--space-md); bottom: 72px; z-index: 38;
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s;
+}
+.suggest.on { opacity: 1; transform: none; }
+.sug-head { display: flex; align-items: center; gap: 6px;
+  font: 10px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .16em;
+  color: #4E6B49; text-transform: uppercase; }
+.sug-mark { color: var(--primary); font-size: 11px; }
+.sug-n { background: var(--primary-container); color: var(--primary); border-radius: 9px;
+  padding: 2px 6px; font-size: 9px; letter-spacing: .04em; }
+.chip {
+  display: flex; align-items: center; gap: 10px; padding: 10px var(--space-sm);
+  border-radius: var(--radius-field); background: var(--surface-container);
+  border: 1px solid var(--outline-variant); color: #22301B; font-size: 13px;
+}
+.chip .num { font: 10px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .1em;
+  color: var(--primary); flex: 0 0 auto; }
+.composer {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 64px;
+  border-top: 1px solid var(--outline-variant); background: var(--surface);
+  display: flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-md);
+  z-index: 41;
+}
+.composer .field {
+  flex: 1; height: 40px; border-radius: var(--radius-field); background: var(--surface-container);
+  display: flex; align-items: center; padding: 0 var(--space-sm); font-size: 15px;
+  color: var(--on-surface-variant); overflow: hidden; white-space: nowrap;
+}
+.composer .send {
+  width: 40px; height: 40px; border-radius: 20px; background: var(--primary);
+  color: #fff; display: flex; align-items: center; justify-content: center;
+}
+
+/* ---- 扇出 ---- */
+.fan .item { width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 28px; }
+.fan .item .label { font-size: 10px; }
+
+/* ---- HUD（录制时关掉，审阅时开着看状态名）---- */
+.hud {
+  position: fixed; left: 12px; top: 12px; z-index: 99; font: 12px/1.5 ui-monospace, monospace;
+  background: rgba(0,0,0,.72); color: #d7ffd0; padding: 8px 10px; border-radius: 8px;
+  white-space: pre; display: none;
+}
+.hud.on { display: block; }
+
+/* ---- 聊天气泡（原型里只求比例对，不还原真实排版）---- */
+.bubble {
+  max-width: 78%; margin: var(--space-xs) 0; padding: 10px var(--space-sm);
+  font-size: 15px; line-height: 1.45; border-radius: var(--radius-card);
+}
+.bubble.them { background: var(--surface-container); color: var(--on-surface); }
+.bubble.me { background: var(--primary); color: var(--on-primary); margin-left: auto; }
+
+/* ---- 扇出：轨道弧 ----
+   一级菜单沿一条绕主球的半透明弧线展开；带下级的条目成为新圆心，二级再向外蔓延一条弧。
+   没有遮罩、没有卡片：页面还在，弧是"浮在内容上的一层轨道"。 */
+.orb { position: absolute; inset: 0; z-index: 43; opacity: 0; pointer-events: none;
+  transition: opacity .18s; }
+.orb.on { opacity: 1; }
+.orb-svg { position: absolute; inset: 0; width: 392px; height: 850px; }
+.orb-labels { position: absolute; inset: 0; transition: opacity .16s; }
+.orb-item { position: absolute; transform: translate(-50%,-50%); white-space: nowrap;
+  font: 500 13px/1 var(--font); color: var(--on-surface);
+  padding: 4px 8px; border-radius: 9px; transition: background .12s, color .12s; }
+.orb-item.on { background: var(--primary-container); color: var(--primary); }
+.orb-item .more { margin-left: 3px; font-size: 15px; color: var(--on-surface-variant); }
+.orb-item.on .more { color: var(--primary); }
+.orb-readout { position: absolute; left: 16px; bottom: 96px; font: 12px/1 var(--font);
+  letter-spacing: .04em; color: var(--on-surface-variant); }
+
+/* 最低态三选一的标注与命中区（原型专用，不进产品） */
+.vtags { position: absolute; left: 16px; right: 16px; bottom: 208px; z-index: 43;
+  display: flex; justify-content: center; opacity: 0; transition: opacity .2s; }
+.vtags.on { opacity: 1; }
+.vt { font-size: 12px; padding: 6px 10px; border-radius: 12px; background: rgba(26,28,26,.82); color: #fff; }
+.vt.c { background: var(--primary); }
+.hit { position: absolute; width: 44px; height: 44px; border-radius: 22px; z-index: 38;
+  border: 1px dashed rgba(46,107,94,.85); display: none; }
+.taskchip { position: absolute; left: 16px; bottom: 76px; height: 32px; padding: 0 12px;
+  border-radius: 16px; background: var(--live); color: #fff; font-size: 12px;
+  display: flex; align-items: center; opacity: 0; transform: translateY(6px);
+  transition: opacity .2s, transform .2s; z-index: 42; }
+.taskchip.on { opacity: 1; transform: none; }
+.bob.halfpeek { width: 44px; height: 44px; border-radius: 22px; }
+.dockdot { width: 8px; height: 8px; border-radius: 4px; background: var(--primary);
+  margin-left: 6px; align-self: center; }
+.dockdot.running { background: var(--live); }
+.dockdot.reconnecting { background: var(--attention); }
+.dockdot.unconfigured { background: var(--outline-variant); }
+
+</style>
+<style id="stills">/* 录制模式把过渡与循环动画关掉：每一帧都由 t 算出来，才能确定性复跑。 */
+  .still * { transition: none !important; animation: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap"><div style="display:flex;justify-content:center;padding:0 0 44px"><div class="phone" id="phone" style="transform-origin:top center;zoom:var(--zoom,1)">
+  <div class="statusbar"><span>01:20</span><span>5G · 92%</span></div>
+
+  <!-- 列表页 -->
+  <div id="pageList">
+    <div class="navbar">会话</div>
+    <div class="list">
+      <div class="row"><div class="avatar">m4</div><div class="body">
+        <div class="name">m4 · default</div>
+        <div class="preview">⏳ Working — 12 min — iteration 60/150</div></div>
+        <div class="meta">01:19<span class="badge">2</span></div></div>
+      <div class="row"><div class="avatar">m1</div><div class="body">
+        <div class="name">m1 · default</div>
+        <div class="preview">间距已经拉开，下面看整体</div></div>
+        <div class="meta">01:14</div></div>
+      <div class="row"><div class="avatar">node-3</div><div class="body">
+        <div class="name">node-3 · default</div>
+        <div class="preview">💾 Internal run log</div></div>
+        <div class="meta">00:47</div></div>
+    </div>
+  </div>
+
+  <!-- 聊天页 -->
+  <div id="pageChat" style="display:none">
+    <div class="navbar">m4 · default<div class="sub" style="margin-left:auto">正在运行</div></div>
+    <div style="padding:0 var(--space-md)">
+      <div class="bubble them">两张图正常。下面查看批宽分布：</div>
+      <div class="bubble them"># 你说对了，我之前的说法是错的</div>
+      <div class="bubble me">彻底重写 use 吧，不用背历史包袱。</div>
+    </div>
+  </div>
+
+  <!-- 建议：贴着输入框、带"建议"标题与序号（否则会被读成用户自己的草稿） -->
+  <div class="suggest" id="suggest">
+    <div class="sug-head"><span class="sug-mark">◈</span>建议<span class="sug-n">2</span></div>
+    <div class="chip" id="chip1"><span class="num">01</span>先给结论，再列三条要改的地方</div>
+    <div class="chip" id="chip2"><span class="num">02</span>这段先别动，等我确认数据</div>
+  </div>
+
+  <!-- 输入框 -->
+  <div class="composer" id="composer">
+    <div class="field" id="field">发消息…</div>
+    <div class="send">↑</div>
+  </div>
+
+  <!-- bob -->
+  <div class="bob linked" id="bob">
+    <div class="pulse" style="color:#fff"></div>
+    <div class="pupil"></div>
+    <div class="ring-count" id="count">3</div>
+  </div>
+
+  <!-- 扇出：轨道弧。主球在右下拇指区，点开后一级菜单沿一条半透明弧线展开；
+       某个条目带下级时，它成为新的起点，二级菜单再向外蔓延出第二条弧。 -->
+  <div class="orb" id="orb">
+    <svg class="orb-svg" id="orbArc" viewBox="0 0 392 850"></svg>
+    <div class="orb-labels" id="orbLabels"></div>
+    <svg class="orb-svg" id="orbArc2" viewBox="0 0 392 850"></svg>
+    <div class="orb-labels" id="orbLabels2"></div>
+    <div class="orb-readout" id="orbReadout"></div>
+  </div>
+
+  <!-- 变体对比：A/B/C 三个"最低态"同时出现的说明条 -->
+  <div class="vtags" id="vtags"></div>
+  <div class="hit" id="hit"></div>
+  <div class="taskchip" id="taskchip">1 个任务 · 交接中</div>
+
+  <!-- 遮罩与卡片 -->
+  <div class="scrim" id="scrim"></div>
+  <div class="card" id="card"></div>
+</div></div>
+
+<div class="hud" id="hud"></div>
+
+<script>
+const EASE = t => t < 0 ? 0 : t > 1 ? 1 : 0.5 - Math.cos(Math.PI * t) / 2;
+const q = new URLSearchParams(location.search);
+const SCENE = q.get('scene') || 'idle';
+const T = Number(q.get('t') || 0);
+const STILL = q.get('still') === '1';
+const HUD_ON = q.get('hud') === '1';
+
+const el = id => document.getElementById(id);
+const bob = el('bob'), card = el('card'), scrim = el('scrim');
+const suggest = el('suggest'), field = el('field'), count = el('count');
+const pageList = el('pageList'), pageChat = el('pageChat'), composer = el('composer');
+const vtags = el('vtags'), hit = el('hit'), taskchip = el('taskchip');
+const orb = el('orb'), orbArc = el('orbArc'), orbLabels = el('orbLabels');
+const orbArc2 = el('orbArc2'), orbLabels2 = el('orbLabels2'), orbReadout = el('orbReadout');
+
+if (STILL) document.documentElement.classList.add('still');
+if (HUD_ON) el('hud').classList.add('on');
+
+function setBob(cls, { badge = null, minimal = false, scale = null, holding = false } = {}) {
+  bob.className = 'bob ' + cls + (minimal ? ' minimal' : '') + (holding ? ' holding' : '');
+  if (badge === null) count.style.display = 'none';
+  else { count.style.display = 'flex'; count.textContent = badge; }
+  bob.style.transform = scale === null ? '' : `scale(${scale})`;
+}
+
+
+
+const STEPS = [
+  ['stopping', '停止当前工作'],
+  ['writing', '写交接文档'],
+  ['rotating', '开新会话'],
+  ['resuming', '读交接文档'],
+  ['done', '已接手'],
+];
+
+function renderCard(html, on, top = 250) {
+  card.innerHTML = html;
+  card.style.top = top + 'px';
+  card.classList.toggle('on', on);
+  scrim.classList.toggle('on', on);
+}
+
+function progressCard(active) {
+  const rows = STEPS.map(([_, label], i) => {
+    const cls = i < active ? 'done' : i === active ? 'active' : '';
+    const mark = i < active ? '✓' : i === active ? '•' : '';
+    return `<div class="step ${cls}"><div class="dot">${mark}</div><span>${label}</span></div>`;
+  }).join('');
+  return `<h3>正在交接 m4 · default</h3>
+          <p>这一步在网关上跑，关掉 App 也会继续。</p>
+          <div class="steps">${rows}</div>`;
+}
+
+
+// 聊天页的 bob：收进顶栏（8dp 点），不浮在正文上（见 dock 场景的结论）
+function dockBob(state = 'linked') {
+  setBob(state, { badge: null, minimal: true });
+  bob.style.opacity = '0';
+  bob.style.right = ''; bob.style.bottom = '';
+  const nav = document.querySelector('#pageChat .navbar');
+  if (!nav) return;
+  let d = nav.querySelector('.dockdot');
+  if (!d) { d = document.createElement('div'); nav.appendChild(d); }
+  d.className = 'dockdot ' + state;
+}
+
+function sceneIdle(t) {
+  // 0–2.6s linked；2.6–5.2 running；5.2–7.8 reconnecting；7.8–10 未配置；10+ 进聊天页→最小态
+  if (t < 2600) setBob('linked', { badge: '3' });
+  else if (t < 5200) setBob('running', { badge: null });
+  else if (t < 7800) setBob('reconnecting', { badge: '1' });
+  else if (t < 10000) setBob('unconfigured', { badge: null });
+  else { pageList.style.display = 'none'; pageChat.style.display = 'block';
+         composer.style.display = 'flex'; dockBob('linked'); }
+}
+
+function sceneHandoff(t) {
+  const step = Math.min(4, Math.floor(t / 2000));
+  setBob('running', { badge: null });
+  if (t < 7200) { renderCard(progressCard(step), true, 250); return; }
+  if (t < 10400) {                        // 切走：卡片收起，bob 变角标「1」
+    renderCard('', false);
+    pageList.style.display = 'block'; pageChat.style.display = 'none';
+    setBob('running', { badge: '1' });
+    return;
+  }
+  pageList.style.display = 'none'; pageChat.style.display = 'block';
+  renderCard(progressCard(4).replace('正在交接', '交接完成 · 已接手'), true, 250);
+  setBob('linked', { badge: null });
+}
+
+function sceneSuggest(t) {
+  pageList.style.display = 'none'; pageChat.style.display = 'block';
+  dockBob('running');
+  suggest.classList.remove('on');
+  if (t < 1200) { field.textContent = '发消息…'; }
+  else if (t < 2600) { suggest.classList.add('on'); field.textContent = '发消息…'; }
+  else if (t < 4000) {                    // 点第一条 → 填入输入框
+    suggest.classList.remove('on');
+    field.textContent = '先给结论，再列三条要改的地方';
+    field.style.color = 'var(--on-surface)';
+  } else if (t < 6200) {                  // 用户改两个字
+    field.textContent = '先给结论，再列三条要改的地方｜';
+  } else {                                // 发出
+    field.textContent = '发消息…'; field.style.color = 'var(--on-surface-variant)';
+    suggest.classList.remove('on');
+  }
+}
+
+/* ---- 扇出：半圆轨道 ----
+   球贴在右边缘：展开时只沿这条边往上抬 100dp（仍在边上、仍在大拇指范围内），
+   于是绕球能画出一个**完整的半圆**（90°–270°，朝屏幕内侧）。
+   一级菜单坐在 R=104 的半圆上；带下级的条目被点中后，二级菜单在**同一圆心、更大半径 R=180**
+   上、只占父条目那一小段角度再往外一层 —— 像同心轨道，而不是另开一块面板。 */
+const RAD = d => d * Math.PI / 180;
+const BALL_OPEN = { right: 16, bottom: 180 };        // 展开时的球位（仍贴右边缘）
+const CX = 352, CY = 646;                            // 球心（392-16-24, 850-180-24）
+const R1 = 104, R2 = 180;
+const ORB = (r, a) => [CX + r * Math.cos(RAD(a)), CY + r * Math.sin(RAD(a))];
+
+const LV1 = {
+  r: R1, a0: 90, a1: 270,
+  items: [
+    { label: '会话',   value: '3 条 · 2 未读' },
+    { label: '小程序', value: '3 个 · 1 错误' },
+    { label: '动作',   value: '5 项', child: true },
+    { label: '历史',   value: '20 条' }],
+};
+let LV2 = null;          // 选中「动作」后按父节点角度生成
+
+function bandPath(r, a0, a1) {
+  const [x0, y0] = ORB(r, a0), [x1, y1] = ORB(r, a1);
+  const large = Math.abs(a1 - a0) > 180 ? 1 : 0;
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${large} ${a1 > a0 ? 1 : 0} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+}
+
+function itemAngles(n, a0, a1) {
+  return Array.from({ length: n }, (_, i) => a0 + (a1 - a0) * (n === 1 ? 0.5 : i / (n - 1)));
+}
+
+function renderLevel(L, k, active, dim, svgEl, labelEl) {
+  const a1 = L.a0 + (L.a1 - L.a0) * k;
+  const path = bandPath(L.r, L.a0, a1);
+  const as = itemAngles(L.items.length, L.a0, L.a1);
+  let ticks = '', dots = '', labels = '';
+  L.items.forEach((it, i) => {
+    const a = as[i], on = i === active;
+    if (a > a1 + 0.01) return;
+    const [dx, dy] = ORB(L.r, a);
+    const [t0x, t0y] = ORB(L.r - 8, a), [t1x, t1y] = ORB(L.r + 10, a);
+    const [lx, ly] = ORB(L.r + 40, a);
+    ticks += `<line x1="${t0x.toFixed(1)}" y1="${t0y.toFixed(1)}" x2="${t1x.toFixed(1)}" y2="${t1y.toFixed(1)}"
+      stroke="rgba(62,107,53,${on ? .8 : .3})" stroke-width="${on ? 2 : 1}"/>`;
+    dots += `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${on ? 7 : 5}"
+      fill="${on ? 'var(--primary)' : '#fff'}" stroke="${on ? 'var(--primary)' : 'rgba(62,107,53,.45)'}" stroke-width="1.5"/>`;
+    labels += `<div class="orb-item${on ? ' on' : ''}"
+      style="left:${lx.toFixed(1)}px;top:${ly.toFixed(1)}px;opacity:${dim && !on ? .38 : 1}">
+      ${it.label}${it.child ? '<span class="more">›</span>' : ''}</div>`;
+  });
+  svgEl.innerHTML = `
+    <path d="${path}" fill="none" stroke="rgba(62,107,53,${dim ? .07 : .11})" stroke-width="26" stroke-linecap="round"/>
+    <path d="${path}" fill="none" stroke="rgba(62,107,53,${dim ? .18 : .28})" stroke-width="1"/>
+    ${ticks}${dots}`;
+  labelEl.innerHTML = labels;
+}
+
+function openOrb(on) {
+  orb.classList.toggle('on', on);
+  bob.style.right = on ? BALL_OPEN.right + 'px' : '';
+  bob.style.bottom = on ? BALL_OPEN.bottom + 'px' : '';
+}
+
+function sceneFan(t) {
+  pageList.style.display = 'block'; pageChat.style.display = 'none';
+  composer.style.display = 'none';
+  renderCard('', false);
+  if (t < 600) { orb.style.opacity = '0'; openOrb(false); setBob('linked', { badge: '3' }); return; }
+  orb.style.opacity = '1';
+  openOrb(true);
+  setBob('linked', { badge: t < 600 ? '3' : null });
+
+  const k1 = EASE((t - 600) / 700);
+  const act1 = t > 2500 ? 2 : -1;
+  renderLevel(LV1, k1, act1, false, orbArc, orbLabels);
+  orbArc2.innerHTML = ''; orbLabels2.innerHTML = '';
+  orbReadout.textContent = t > 2500 ? '动作 · 5 项 · 再往外一层' : '扇出 · 会话 / 小程序 / 动作 / 历史';
+
+  if (t < 2800) return;
+  // 二级：同圆心、R=180，只占父条目那一段角度
+  const parentA = itemAngles(4, LV1.a0, LV1.a1)[2];
+  const span = 46;
+  if (!LV2) {
+    LV2 = { r: R2, a0: parentA - span, a1: parentA + span, items: [
+      { label: '交接', value: '需确认' },
+      { label: '取证', value: '诊断' },
+      { label: '重连', value: '断流时' },
+      { label: '静音', value: '15 分钟' },
+      { label: '历史', value: '20 条' }]};
+  }
+  const k2 = EASE((t - 2800) / 800);
+  const act2 = t > 4200 ? 0 : -1;
+  renderLevel(LV1, 1, 2, true, orbArc, orbLabels);
+  renderLevel(LV2, k2, act2, false, orbArc2, orbLabels2);
+  orbReadout.textContent = t > 4200 ? '交接 · 会先停掉当前这一步' : '动作 · 5 项 · 再往外一层';
+
+  if (t > 5000) {
+    renderCard(`<h3>交接 m4 · default？</h3>
+      <p>轨道只是选择器：破坏性动作仍然要一次确认。</p>
+      <div class="actions"><div class="btn">取消</div><div class="btn danger">交接</div></div>`,
+      true, 300);
+  }
+}
+
+function sceneHold(t) {
+  pageList.style.display = 'block'; pageChat.style.display = 'none';
+  composer.style.display = 'none';
+  renderCard('', false);
+  if (t < 600) { orb.style.opacity = '0'; openOrb(false); setBob('linked', { badge: '3' }); return; }
+  orb.style.opacity = '1';
+  openOrb(true);
+  setBob('linked', { badge: null });
+  const ACTS = { r: R1, a0: 90, a1: 270, items: [
+    { label: '交接', value: '需确认' }, { label: '取证', value: '诊断' },
+    { label: '重连', value: '断流时' }, { label: '静音', value: '15 分钟' },
+    { label: '历史', value: '20 条' }]};
+  renderLevel(ACTS, EASE((t - 600) / 650), t > 2300 ? 0 : -1, false, orbArc, orbLabels);
+  orbArc2.innerHTML = ''; orbLabels2.innerHTML = '';
+  orbReadout.textContent = t > 2300 ? '交接 · 会先停掉当前这一步' : '动作环 · 5 项';
+  if (t > 2300) {
+    renderCard(`<h3>交接 m4 · default？</h3>
+      <p>会先停掉正在跑的这一步，写一份交接文档，然后在新会话里接着做。<br>
+         正在跑的任务会被打断，约 10–30 秒。</p>
+      <div class="actions"><div class="btn">取消</div><div class="btn danger">交接</div></div>`,
+      true, 300);
+  }
+}
+
+/* ---- 最低态三选一：A 浮动点 / B 贴边半露 / C 收进顶栏（推荐）---- */
+function clearDock() {
+  bob.classList.remove('docked', 'halfpeek');
+  bob.style.right = ''; bob.style.bottom = ''; bob.style.opacity = '1';
+  hit.style.display = 'none';
+  taskchip.classList.remove('on');
+  const nav = document.querySelector('#pageChat .navbar .dockdot');
+  if (nav) nav.remove();
+}
+
+function sceneDock(t) {
+  pageList.style.display = 'none'; pageChat.style.display = 'block';
+  composer.style.display = 'flex';
+  clearDock();
+  const tag = (txt, n) => {
+    vtags.innerHTML = `<span class="vt ${n}">${txt}</span>`;
+    vtags.classList.add('on');
+  };
+  if (t < 2600) {                       // A：浮在内容上的最小点
+    tag('A · 浮动最小点（现状）', 'a');
+    bob.classList.add('minimal'); bob.classList.remove('holding');
+    setBob('linked', { badge: null, minimal: true });
+    bob.style.right = '16px'; bob.style.bottom = '80px';
+    hit.style.display = 'block';
+    hit.style.right = '1px'; hit.style.bottom = '65px';    // 44dp 命中区，圆心与 14dp 点对齐
+  } else if (t < 5200) {                // B：贴边只露一半
+    tag('B · 贴边只露一半', 'b');
+    setBob('linked', { badge: null });
+    bob.classList.add('halfpeek');
+    bob.style.right = '-20px'; bob.style.bottom = '80px';  // 44dp 球，24dp 在屏内
+    hit.style.display = 'block';
+    hit.style.right = '-20px'; hit.style.bottom = '80px';  // 命中区同样被裁：有一半点不到
+  } else {                              // C：收进顶栏，需要时再浮起来
+    tag('C · 收进顶栏（推荐）', 'c');
+    dockBob('linked');
+    if (t > 7000) {                     // 有任务时才浮出来，用一条胶囊而不是压在正文上
+      taskchip.classList.add('on');
+      bob.style.opacity = '1';
+      setBob('running', { badge: null });
+      bob.classList.remove('minimal', 'halfpeek');
+      bob.style.right = '16px'; bob.style.bottom = '140px';
+    }
+  }
+}
+
+const SCENES = {
+  idle: { duration: 12000, fn: sceneIdle },
+  hold: { duration: 6000, fn: sceneHold },
+  handoff: { duration: 14000, fn: sceneHandoff },
+  suggest: { duration: 9000, fn: sceneSuggest },
+  fan: { duration: 6400, fn: sceneFan },
+  dock: { duration: 10000, fn: sceneDock },
+};
+
+
+// 自适应：整机按"可用宽/可用高"里更小的比例缩放。缺这条 + 缺 viewport meta 时，
+// 手机浏览器按 980px 布局视口渲染，392dp 的壳只占屏宽 40%，owner 看到的就是"UI 很小"。
+const fit = () => {
+  const bar = 52, pad = 8;
+  const z = Math.min((window.innerWidth - pad) / 392,
+                     (window.innerHeight - bar - pad) / 850);
+  const ph = document.getElementById('phone'), wrap = document.getElementById('wrap');
+  ph.style.transform = `scale(${z})`;
+  ph.style.transformOrigin = 'top left';
+  wrap.style.width = (392 * z) + 'px';
+  wrap.style.height = (850 * z) + 'px';
+  wrap.style.margin = '0 auto';
+};
+fit(); addEventListener('resize', fit); addEventListener('orientationchange', fit);
+const scene = SCENES[SCENE] || SCENES.idle;
+scene.fn(T);
+
+// 没有 &t= 参数时按时间轴循环播放：之前只渲染了 t=0 那一帧，打开页面就是一张静止图
+// （owner: "基本没法交互"）。录制模式（still=1 / 带 t=）不启动循环，保证逐帧确定性。
+if (!q.get('t') && !STILL) {
+  const t0 = performance.now();
+  const loop = (now) => {
+    scene.fn((now - t0) % scene.duration);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+if (HUD_ON) el('hud').textContent =
+  `scene=${SCENE}\nt=${T}ms\nduration=${scene.duration}ms\nbob=${bob.className}`;
+</script>
+
+<div id="sw" style="position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;
+  background:#111;z-index:200;font:12px sans-serif">
+  <a href="?scene=idle"    style="color:#9fe08a;text-decoration:none;padding:4px 8px;border:1px solid #333;border-radius:6px">常驻灯</a>
+  <a href="?scene=hold"    style="color:#9fe08a;text-decoration:none;padding:4px 8px;border:1px solid #333;border-radius:6px">长按环</a>
+  <a href="?scene=handoff" style="color:#9fe08a;text-decoration:none;padding:4px 8px;border:1px solid #333;border-radius:6px">交接</a>
+  <a href="?scene=suggest" style="color:#9fe08a;text-decoration:none;padding:4px 8px;border:1px solid #333;border-radius:6px">建议</a>
+  <a href="?scene=fan"     style="color:#9fe08a;text-decoration:none;padding:4px 8px;border:1px solid #333;border-radius:6px">扇出</a>
+  <a href="?scene=dock"    style="color:#9fe08a;text-decoration:none;padding:4px 8px;border:1px solid #333;border-radius:6px">最低态</a>
+</div>
+</body>
+</html>

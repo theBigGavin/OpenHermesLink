@@ -1,0 +1,228 @@
+/* bob 原型：颜色/间距/圆角直接取 Android 的 DesignTokens（Tokens.kt），不另造数值。
+   尺寸单位 = dp（CSS px 即 dp），设备按 392×850（1080/2.75 × 2340/2.75）。 */
+:root {
+  --surface: #FFFFFF;
+  --surface-container: #F4F6F3;
+  --surface-raised: #FFFFFF;
+  --on-surface: #1A1C1A;
+  --on-surface-variant: #5C615C;
+  --primary: #3E6B35;
+  --primary-container: #DFF5D2;
+  --on-primary: #FFFFFF;
+  --attention: #B35C00;
+  --danger: #B3261E;
+  --live: #2E6B5E;
+  --outline-variant: #DDE3DB;
+
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  --radius-control: 4px;
+  --radius-field: 8px;
+  --radius-card: 12px;
+  --radius-sheet: 16px;
+
+  --row-min: 64px;
+  --row-compact: 48px;
+
+  --font: -apple-system, "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+}
+
+* { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; padding: 0; background: #6b6f6b; font-family: var(--font); }
+
+/* ---- 手机壳 ---- */
+.phone {
+  position: relative; width: 392px; height: 850px; overflow: hidden;
+  background: var(--surface); color: var(--on-surface);
+}
+.statusbar {
+  height: 46px; display: flex; align-items: flex-end; justify-content: space-between;
+  padding: 0 var(--space-md) 6px; font-size: 12px; color: var(--on-surface-variant);
+}
+.navbar {
+  height: 56px; display: flex; align-items: center; gap: var(--space-sm);
+  padding: 0 var(--space-md); font-size: 22px; font-weight: 600;
+}
+.navbar .sub { font-size: 13px; font-weight: 400; color: var(--on-surface-variant); }
+
+/* ---- 会话列表（只用来说明 bob 叠在什么上面）---- */
+.list { padding: 0 var(--space-md); }
+.row {
+  height: var(--row-min); display: flex; align-items: center; gap: var(--space-sm);
+  border-bottom: 1px solid var(--outline-variant);
+}
+.row .avatar {
+  width: 40px; height: 40px; border-radius: 20px; background: var(--primary-container);
+  color: var(--primary); display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 600;
+}
+.row .body { flex: 1; min-width: 0; }
+.row .name { font-size: 16px; }
+.row .preview {
+  font-size: 13px; color: var(--on-surface-variant); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.row .meta { text-align: right; font-size: 12px; color: var(--on-surface-variant); }
+.badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--primary); color: var(--on-primary); font-size: 11px;
+  transform: translateY(4px);
+}
+
+/* ---- bob 本体 ---- */
+.bob {
+  /* 输入框 64dp：球必须浮在它上方，否则会被 composer 压住（第一版实测被裁掉下半）*/
+  position: absolute; right: var(--space-md); bottom: 80px;
+  width: 48px; height: 48px; border-radius: 24px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,.18);
+  transition: width .18s, height .18s, border-radius .18s, opacity .25s, transform .18s;
+  z-index: 40;
+}
+.bob .pupil { width: 18px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.92); }
+.bob .ring-count {
+  position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px;
+  border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px;
+  display: flex; align-items: center; justify-content: center; padding: 0 5px;
+  border: 2px solid var(--surface);
+}
+.bob.linked { background: var(--primary); }
+.bob.running { background: var(--live); }
+.bob.reconnecting { background: var(--attention); }
+.bob.unconfigured { background: var(--outline-variant); }
+.bob.minimal { width: 14px; height: 14px; border-radius: 7px; opacity: .75; }
+.bob.minimal .pupil, .bob.minimal .ring-count { display: none; }
+.bob.holding { width: 56px; height: 56px; border-radius: 28px; }
+.bob .pulse {
+  position: absolute; inset: 0; border-radius: inherit; border: 2px solid currentColor;
+  opacity: 0; animation: pulse 2.4s ease-out infinite;
+}
+@keyframes pulse {
+  0% { transform: scale(1); opacity: .5; }
+  70% { transform: scale(1.45); opacity: 0; }
+  100% { opacity: 0; }
+}
+
+/* ---- 长按动作环 ---- */
+.ring { position: absolute; inset: 0; z-index: 39; pointer-events: none; }
+.ring .item {
+  position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px;
+  border-radius: 32px; background: var(--surface-raised);
+  box-shadow: 0 3px 12px rgba(0,0,0,.16);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; font-size: 11px; color: var(--on-surface);
+  opacity: 0; transform: scale(.6); transition: opacity .16s, transform .16s;
+}
+.ring .item svg { width: 22px; height: 22px; }
+.ring.on .item { opacity: 1; transform: scale(1); }
+.ring .item.primary { background: var(--primary); color: #fff; }
+
+/* ---- 卡片 / 确认 ---- */
+.scrim {
+  position: absolute; inset: 0; background: rgba(10,12,10,.42); z-index: 45;
+  opacity: 0; transition: opacity .18s;
+}
+.scrim.on { opacity: 1; }
+.card {
+  position: absolute; left: var(--space-md); right: var(--space-md); z-index: 46;
+  background: var(--surface-raised); border-radius: var(--radius-sheet);
+  padding: var(--space-md); box-shadow: 0 10px 30px rgba(0,0,0,.24);
+  transform: translateY(12px); opacity: 0; transition: transform .2s, opacity .2s;
+}
+.card.on { transform: none; opacity: 1; }
+.card h3 { margin: 0 0 6px; font-size: 16px; }
+.card p { margin: 0 0 var(--space-md); font-size: 13px; color: var(--on-surface-variant); line-height: 1.5; }
+.card .actions { display: flex; gap: var(--space-xs); justify-content: flex-end; }
+.btn {
+  height: 36px; padding: 0 var(--space-md); border-radius: var(--radius-field);
+  display: inline-flex; align-items: center; font-size: 14px;
+  border: 1px solid var(--outline-variant); background: transparent; color: var(--on-surface);
+}
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* ---- 进度卡 ---- */
+.steps { display: flex; flex-direction: column; gap: 10px; margin-top: var(--space-xs); }
+.step { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--on-surface-variant); }
+.step .dot {
+  width: 18px; height: 18px; border-radius: 9px; border: 1.5px solid var(--outline-variant);
+  display: flex; align-items: center; justify-content: center; font-size: 11px; color: transparent;
+}
+.step.done .dot { background: var(--primary); border-color: var(--primary); color: #fff; }
+.step.active .dot { border-color: var(--primary); color: var(--primary); }
+.step.active { color: var(--on-surface); }
+.step.done { color: var(--on-surface); }
+
+/* ---- 建议胶囊 ---- */
+.suggest {
+  position: absolute; left: var(--space-md); right: 76px; bottom: 140px; z-index: 38;
+  display: flex; flex-direction: column; gap: var(--space-xs); align-items: flex-start;
+  opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s;
+}
+.suggest.on { opacity: 1; transform: none; }
+.chip {
+  max-width: 100%; padding: 8px var(--space-sm); border-radius: 16px;
+  background: var(--primary-container); color: #22301B; font-size: 13px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+.composer {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 64px;
+  border-top: 1px solid var(--outline-variant); background: var(--surface);
+  display: flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-md);
+  z-index: 41;
+}
+.composer .field {
+  flex: 1; height: 40px; border-radius: var(--radius-field); background: var(--surface-container);
+  display: flex; align-items: center; padding: 0 var(--space-sm); font-size: 15px;
+  color: var(--on-surface-variant); overflow: hidden; white-space: nowrap;
+}
+.composer .send {
+  width: 40px; height: 40px; border-radius: 20px; background: var(--primary);
+  color: #fff; display: flex; align-items: center; justify-content: center;
+}
+
+/* ---- 扇出 ---- */
+.fan .item { width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 28px; }
+.fan .item .label { font-size: 10px; }
+
+/* ---- HUD（录制时关掉，审阅时开着看状态名）---- */
+.hud {
+  position: fixed; left: 12px; top: 12px; z-index: 99; font: 12px/1.5 ui-monospace, monospace;
+  background: rgba(0,0,0,.72); color: #d7ffd0; padding: 8px 10px; border-radius: 8px;
+  white-space: pre; display: none;
+}
+.hud.on { display: block; }
+
+/* ---- 聊天气泡（原型里只求比例对，不还原真实排版）---- */
+.bubble {
+  max-width: 78%; margin: var(--space-xs) 0; padding: 10px var(--space-sm);
+  font-size: 15px; line-height: 1.45; border-radius: var(--radius-card);
+}
+.bubble.them { background: var(--surface-container); color: var(--on-surface); }
+.bubble.me { background: var(--primary); color: var(--on-primary); margin-left: auto; }
+
+/* 动作环：球上方的竖排胶囊（扇形在 392dp 宽屏会被右边缘裁掉） */
+.ring .item.pill {
+  position: absolute; width: auto; height: 44px; margin: 0; padding: 0 14px 0 10px;
+  border-radius: 22px; display: flex; flex-direction: row; align-items: center; gap: 8px;
+  font-size: 13px; opacity: 0; transform: translateY(8px) scale(.96);
+}
+.ring.on .item.pill { opacity: 1; transform: none; }
+.ring .item.pill svg { width: 20px; height: 20px; }
+
+/* 扇出：三块面板，展开的那块长高，不越出屏幕 */
+.ring .item.panel {
+  position: absolute; width: 132px; margin: 0; padding: 8px 10px;
+  border-radius: var(--radius-card); background: var(--surface-raised);
+  box-shadow: 0 3px 12px rgba(0,0,0,.16); opacity: 0; transform: translateY(8px) scale(.96);
+  display: block; font-size: 12px;
+}
+.ring.on .item.panel { opacity: 1; transform: none; }
+.ring .panel-head { font-size: 12px; color: var(--on-surface-variant); }
+.ring .subitem { font-size: 12px; padding: 6px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,0 +1,20 @@
+{
+  "at": "2026-10-30T09:12:33Z",
+  "attachments": [
+    {
+      "media_id": "qwh-XfX9w2dK",
+      "mime": "image/png",
+      "name": "shot.png",
+      "sha256": "ab12",
+      "size": 128000
+    }
+  ],
+  "key": "m1/owner",
+  "msg_id": "m-42",
+  "op": "deliver",
+  "seq": 27601,
+  "target": {
+    "profile": "owner"
+  },
+  "text": "补丁体积 2.2MB"
+}

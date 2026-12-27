@@ -1,0 +1,9 @@
+{
+  "node": "m1",
+  "op": "audit",
+  "profile": "owner",
+  "result_summary": "ls -la（12 项）",
+  "seq": 27605,
+  "status": "ok",
+  "tool_name": "terminal"
+}

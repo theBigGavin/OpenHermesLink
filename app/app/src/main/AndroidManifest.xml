@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- In-app update install: the app downloads the new APK itself (pinned TLS, no browser
+         certificate prompt) and hands it to the system installer. Android still makes the user
+         grant "install unknown apps" once per app. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- P0-1: the agent's replies must reach the phone with the app in the background. There is
+         no GMS-free push transport and FCM would put message metadata on a third party's servers,
+         so the app keeps its own WebSocket open from a foreground service. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <application
+        android:name=".HermesLinkApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@style/Theme.HermesLink">
+
+        <!-- 旋转/全屏不改 Activity：默认行为是重建，而重建会重建整个 Compose 树，
+             小程序 WebView 跟着重建 → 远程桌面页面重新加载 → 又要输一次 VNC 密码。
+             Compose 自己会在配置变化时重新测量，不需要重建 Activity。 -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density|navigation"
+            android:supportsPictureInPicture="true"
+            android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- The service that keeps the single WebSocket alive while the app is backgrounded.
+             specialUse because none of the platform's categories describe "self-hosted chat
+             client holding its own socket"; the subtype string is shown to the user. -->
+        <service
+            android:name=".ChatLinkService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps this app's own encrypted WebSocket to your self-hosted server open so agent replies arrive as notifications; no third-party push service is used." />
+        </service>
+        <!-- §13-③ shade reply. Not exported: the only way in is the PendingIntent this app
+             puts on the notification, so no other app can inject a "reply" into the agent's chat. -->
+        <receiver
+            android:name=".ApproveReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".ReplyReceiver"
+            android:exported="false" />
+        <!-- FileProvider for the downloaded update APK: Android 7+ forbids file:// install
+             intents, and the downloaded file lives in our own cache. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+        <!-- SAF 存储位置：把附件缓存挂到系统「文件」和文件管理器的侧栏里。
+             只读、只暴露 cacheDir/attachments 一个目录；MANAGE_DOCUMENTS 保证只有系统/SAF
+             选择器能直接查询，普通 App 只能拿到用户亲手授予的单条 URI。 -->
+        <provider
+            android:name=".AttachmentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+    </application>
+</manifest>

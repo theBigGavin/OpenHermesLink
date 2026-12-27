@@ -1,0 +1,16 @@
+[Unit]
+# noVNC 的 WebSocket 桥：浏览器/WebView 说 WS，VNC 服务说 TCP。
+# 只监听回环 —— 对外只由网关的 /vnc/ 暴露，并且要过网关的鉴权。
+Description=websockify for m1 VNC (noVNC static + WS bridge on 127.0.0.1:5902)
+After=network-online.target hermes-vnc-tunnel.service
+Wants=hermes-vnc-tunnel.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/user/hermes_space/hermeslink
+ExecStart=/home/user/.local/bin/websockify --web /home/user/hermes_space/hermeslink/gw/vnc 127.0.0.1:5902 127.0.0.1:5901
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

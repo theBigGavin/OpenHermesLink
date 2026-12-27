@@ -1,0 +1,528 @@
+{
+  "$comment": "HermesLink 线上契约的唯一真源。改这里 → 跑 tools/gen_protocol.py → Kotlin/Swift/Python 三端代码一起变。字段必填/可选以本文件为准，客户端不要再各自猜。",
+  "version": 1,
+  "types": {
+    "Attachment": {
+      "fields": {
+        "media_id": "string",
+        "uri": "string?",
+        "sha256": "string?",
+        "name": "string?",
+        "mime": "string?",
+        "size": "long?"
+      }
+    },
+    "Message": {
+      "fields": {
+        "seq": "long",
+        "msg_id": "string?",
+        "node": "string",
+        "profile": "string?",
+        "direction": "enum(app,node)",
+        "text": "string",
+        "at": "string",
+        "kind": "string?",
+        "media_id": "string?",
+        "media_url": "string?",
+        "reply_to": "string?",
+        "deleted": "bool?",
+        "attachments": "Attachment[]",
+        "meta": "any?",
+        "delivered_at": "string?",
+        "agent_read_at": "string?",
+        "client_at": "long?"
+      }
+    },
+    "Target": {
+      "fields": {
+        "profile": "string?",
+        "node": "string?"
+      }
+    },
+    "DeltaPatch": {
+      "fields": {
+        "base_version_code": "int",
+        "base_sha256": "string",
+        "url": "string",
+        "sha256": "string",
+        "bytes": "long"
+      }
+    },
+    "Release": {
+      "fields": {
+        "version_name": "string",
+        "version_code": "int",
+        "build": "int?",
+        "url": "string",
+        "url_public": "string?",
+        "sha256": "string?",
+        "size": "long?",
+        "bytes": "long?",
+        "notes": "string?",
+        "published_at": "string?",
+        "patch": "DeltaPatch?"
+      }
+    },
+    "ProfileSubscription": {
+      "fields": {
+        "node": "string",
+        "profile": "string"
+      }
+    }
+  },
+  "frames": {
+    "hello": {
+      "fields": {
+        "op": "literal(hello)",
+        "instance": "string?",
+        "agent_version": "string?",
+        "protocol": "int?",
+        "node": "string",
+        "profiles": "string[]",
+        "since_seq": "long",
+        "cron": "bool?"
+      }
+    },
+    "hello.app": {
+      "fields": {
+        "op": "literal(hello)",
+        "client_id": "string?",
+        "app_version": "string?",
+        "app_build": "int?",
+        "platform": "string?",
+        "model": "string?",
+        "device_name": "string?",
+        "os_version": "string?",
+        "profiles": "ProfileSubscription[]",
+        "since_seq": "long"
+      }
+    },
+    "hello.ack": {
+      "fields": {
+        "op": "literal(hello.ack)",
+        "cursor": "long",
+        "profile": "string?"
+      }
+    },
+    "subscribe": {
+      "fields": {
+        "op": "literal(subscribe)",
+        "profiles": "ProfileSubscription[]"
+      }
+    },
+    "deliver": {
+      "fields": {
+        "op": "literal(deliver)",
+        "seq": "long?",
+        "msg_id": "string?",
+        "from": "string?",
+        "from_name": "string?",
+        "target": "Target?",
+        "text": "string?",
+        "media": "string?",
+        "attachments": "Attachment[]?",
+        "kind": "string?",
+        "meta": "any?",
+        "at": "string?",
+        "key": "string?"
+      }
+    },
+    "message": {
+      "fields": {
+        "op": "literal(message)",
+        "profile": "string",
+        "seq": "long",
+        "direction": "string",
+        "text": "string",
+        "kind": "string?",
+        "msg_id": "string?",
+        "node": "string?",
+        "meta": "any?",
+        "at": "string",
+        "delivered_at": "string?",
+        "agent_read_at": "string?",
+        "client_at": "long?",
+        "reply_to": "string?"
+      }
+    },
+    "ack": {
+      "fields": {
+        "op": "literal(ack)",
+        "key": "string",
+        "seq": "long"
+      }
+    },
+    "read": {
+      "fields": {
+        "op": "literal(read)",
+        "key": "string",
+        "node": "string?",
+        "seq": "long"
+      }
+    },
+    "receipt": {
+      "fields": {
+        "op": "literal(receipt)",
+        "key": "string",
+        "seq": "long",
+        "state": "enum(delivered,read)?"
+      }
+    },
+    "typing": {
+      "fields": {
+        "op": "literal(typing)",
+        "key": "string",
+        "on": "bool"
+      }
+    },
+    "pull": {
+      "fields": {
+        "op": "literal(pull)",
+        "key": "string?",
+        "before": "long?",
+        "limit": "int?"
+      }
+    },
+    "replay": {
+      "fields": {
+        "op": "literal(replay)",
+        "key": "string",
+        "messages": "Message[]",
+        "more": "bool?"
+      }
+    },
+    "message.deleted": {
+      "fields": {
+        "op": "literal(message.deleted)",
+        "key": "string",
+        "seq": "long",
+        "msg_id": "string?"
+      }
+    },
+    "error": {
+      "fields": {
+        "op": "literal(error)",
+        "code": "string?",
+        "message": "string?"
+      }
+    },
+    "ping": {
+      "fields": {
+        "op": "literal(ping)",
+        "node": "string?",
+        "since_seq": "long?"
+      }
+    },
+    "pong": {
+      "fields": {
+        "op": "literal(pong)"
+      }
+    },
+    "auth.challenge": {
+      "fields": {
+        "op": "literal(auth.challenge)",
+        "nonce": "string?",
+        "ts": "long?"
+      }
+    },
+    "auth": {
+      "fields": {
+        "op": "literal(auth)",
+        "nonce": "string",
+        "ts": "long",
+        "mac": "string"
+      }
+    },
+    "auth.ok": {
+      "fields": {
+        "op": "literal(auth.ok)",
+        "device_id": "string?"
+      }
+    },
+    "device.revoked": {
+      "fields": {
+        "op": "literal(device.revoked)",
+        "device_id": "string?"
+      }
+    },
+    "approval": {
+      "fields": {
+        "op": "literal(approval)",
+        "profile": "string",
+        "seq": "long",
+        "direction": "string",
+        "text": "string?",
+        "kind": "string?",
+        "meta": "any?",
+        "node": "string?",
+        "at": "string?"
+      }
+    },
+    "approval.resolve": {
+      "fields": {
+        "op": "literal(approval.resolve)",
+        "session_key": "string",
+        "card_id": "string?",
+        "choice": "string"
+      }
+    },
+    "approval.resolved": {
+      "fields": {
+        "op": "literal(approval.resolved)",
+        "seq": "long?",
+        "session_key": "string?",
+        "card_id": "string?",
+        "node": "string?",
+        "profile": "string?",
+        "choice": "string?",
+        "resolved": "int?",
+        "result_text": "string?",
+        "state": "string?"
+      }
+    },
+    "card": {
+      "fields": {
+        "op": "literal(card)",
+        "profile": "string",
+        "seq": "long",
+        "direction": "string",
+        "text": "string?",
+        "kind": "string?",
+        "meta": "any?",
+        "node": "string?",
+        "at": "string?"
+      }
+    },
+    "card.resolve": {
+      "fields": {
+        "op": "literal(card.resolve)",
+        "card_id": "string",
+        "value": "any?"
+      }
+    },
+    "card.resolved": {
+      "fields": {
+        "op": "literal(card.resolved)",
+        "card_id": "string",
+        "value": "any?",
+        "seq": "long?"
+      }
+    },
+    "audit": {
+      "fields": {
+        "op": "literal(audit)",
+        "seq": "long?",
+        "node": "string?",
+        "profile": "string?",
+        "tool_name": "string?",
+        "status": "string?",
+        "result_summary": "string?"
+      }
+    },
+    "card.choice": {
+      "fields": {
+        "op": "literal(card.choice)",
+        "label": "string?",
+        "value": "string?"
+      }
+    },
+    "conversation.deleted": {
+      "fields": {
+        "op": "literal(conversation.deleted)",
+        "node": "string?",
+        "profile": "string?"
+      }
+    },
+    "handoff.alert": {
+      "fields": {
+        "op": "literal(handoff.alert)",
+        "profile": "string?",
+        "models": "any?"
+      }
+    },
+    "handoff.config": {
+      "fields": {
+        "op": "literal(handoff.config)",
+        "enabled": "bool?",
+        "models": "any?"
+      }
+    },
+    "handoff.progress": {
+      "fields": {
+        "op": "literal(handoff.progress)",
+        "node": "string?",
+        "profile": "string?",
+        "step": "string?",
+        "note": "string?"
+      }
+    },
+    "handoff.resolved": {
+      "fields": {
+        "op": "literal(handoff.resolved)",
+        "node": "string?",
+        "profile": "string?"
+      }
+    },
+    "handoff.running": {
+      "fields": {
+        "op": "literal(handoff.running)",
+        "node": "string?",
+        "profile": "string?",
+        "started": "bool?"
+      }
+    },
+    "manifest": {
+      "fields": {
+        "op": "literal(manifest)",
+        "node": "string?",
+        "apps": "any?"
+      }
+    },
+    "manifest.remove": {
+      "fields": {
+        "op": "literal(manifest.remove)",
+        "node": "string?",
+        "slug": "string?"
+      }
+    },
+    "manifest.upsert": {
+      "fields": {
+        "op": "literal(manifest.upsert)",
+        "node": "string?",
+        "apps": "any?"
+      }
+    },
+    "models": {
+      "fields": {
+        "op": "literal(models)",
+        "node": "string?",
+        "providers": "any?",
+        "typing": "bool?"
+      }
+    },
+    "presence": {
+      "fields": {
+        "op": "literal(presence)",
+        "node": "string?",
+        "online": "bool?"
+      }
+    },
+    "relay.closed": {
+      "fields": {
+        "op": "literal(relay.closed)",
+        "id": "string?"
+      }
+    },
+    "relay.data": {
+      "fields": {
+        "op": "literal(relay.data)",
+        "id": "string?",
+        "data": "string?"
+      }
+    },
+    "relay.error": {
+      "fields": {
+        "op": "literal(relay.error)",
+        "id": "string?",
+        "error": "string?"
+      }
+    },
+    "server.restarting": {
+      "fields": {
+        "op": "literal(server.restarting)",
+        "at": "string?"
+      }
+    },
+    "stop": {
+      "fields": {
+        "op": "literal(stop)",
+        "profile": "string?",
+        "target": "any?",
+        "ok": "bool?",
+        "error": "string?"
+      }
+    },
+    "stop.ack": {
+      "fields": {
+        "op": "literal(stop.ack)",
+        "profile": "string?",
+        "target": "any?",
+        "stopped": "bool?"
+      }
+    },
+    "stream": {
+      "fields": {
+        "op": "literal(stream)",
+        "seq": "long?",
+        "node": "string?",
+        "profile": "string?",
+        "text": "string",
+        "kind": "string?",
+        "direction": "string?",
+        "final": "bool?",
+        "reply_to": "string?",
+        "msg_id": "string?",
+        "audit": "any?"
+      }
+    }
+  },
+  "http": {
+    "app_version": {
+      "method": "GET",
+      "path": "/api/v1/app-version",
+      "fields": {
+        "platform": "string?",
+        "version_name": "string",
+        "version_code": "int",
+        "build": "int?",
+        "url": "string",
+        "url_public": "string?",
+        "sha256": "string?",
+        "size": "long?",
+        "bytes": "long?",
+        "notes": "string?",
+        "published_at": "string?",
+        "patch": "DeltaPatch?",
+        "debug": "Release?"
+      }
+    },
+    "endpoints": {
+      "method": "GET",
+      "path": "/api/v1/endpoints",
+      "fields": {
+        "endpoints": "string[]",
+        "cert_pin": "string?",
+        "cert_pins": "string[]?"
+      }
+    },
+    "send": {
+      "method": "POST",
+      "path": "/api/v1/send",
+      "fields": {
+        "key": "string",
+        "text": "string",
+        "client_msg_id": "string?",
+        "reply_to": "string?",
+        "attachments": "Attachment[]?"
+      }
+    },
+    "messages_page": {
+      "method": "GET",
+      "path": "/api/v1/messages",
+      "fields": {
+        "messages": "Message[]",
+        "more": "bool?"
+      }
+    },
+    "pairing_redeem": {
+      "method": "POST",
+      "path": "/api/v1/pairing/redeem",
+      "fields": {
+        "code": "string",
+        "device_name": "string?",
+        "platform": "string?",
+        "model": "string?"
+      }
+    }
+  }
+}

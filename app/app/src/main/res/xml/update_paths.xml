@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where downloaded update APKs live (Link.downloadUpdate writes here). -->
+<paths>
+    <!-- 升级包现在落在 filesDir（cache 会被系统清掉，装到一半的包就没了）。
+         FileProvider 只认这里声明过的根：漏了 files-path，点安装时 getUriForFile 会抛
+         "Failed to find configured root"，异常冒到点击回调上层 —— 表现就是"点安装，App 直接退出"。 -->
+    <files-path name="updates_files" path="updates/" />
+    <cache-path name="updates" path="updates/" />
+    <!-- Attachments are downloaded into our cache and handed to another app as a content://
+         URI; without this entry the viewer cannot read them. -->
+    <cache-path name="attachments" path="attachments/" />
+</paths>

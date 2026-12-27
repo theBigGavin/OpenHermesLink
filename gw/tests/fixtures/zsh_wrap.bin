@@ -1,0 +1,35 @@
+[0m[49m[39m[27m[24m
+[K
+
+[2A7[0m[49m[39m[0m[49m[39m[0m[49m[39m[0m[49m [0m[49m[39m [1m[39m~[0m[49m[39m/hermes_space/[1m[39mhermeslink[0m[49m[39m[0m[49m[39m[0m[49m[30m[0m[30m[49m[39m                                                                                                                                                             [0m[49m[39m[39mat [0m[49m[39m 02:01:29[0m[49m[39m[0m[49m[39m[0m[49m[39m
+[0m[49m[39m❯[0m[49m[39m[0m[49m[30m[0m[30m[49m[39m [0m[49m[39m[?2004h[?25l8[0m[49m[39m[27m[24m[J]2;hermes@node-1:~/hermes_space/hermeslink]1;..ce/hermeslink]7;file://node-1/home/user/hermes_space/hermeslink\[0m[49m[39m[27m[24m[1m[7m%[27m[1m[0m                                                                                                                                                                                                       
+[0m[49m[39m[27m[24m[K
+[0m[27m[24m[J[0m[49m[39m
+[A[0m[49m[39m[0m[49m[39m[0m[49m [0m[49m[39m [1m[39m~[0m[49m[39m/hermes_space/[1m[39mhermeslink[0m[49m[39m[0m[49m[39m[0m[49m [0m[49m[39m[39mon [0m[49m[39m[0m[49m[39m [39m master [39m!3 [39m?2[0m[49m[39m[0m[49m[30m[0m[30m[49m[39m                                                                                                                                         [0m[49m[39m[39mat [0m[49m[39m 02:01:29[0m[49m[39m[0m[49m[39m[0m[49m[39m
+[0m[49m[39m❯[0m[49m[39m[0m[49m[30m[0m[30m[49m[39m [0m[49m[39m[K[?1h=[?25h[?2004hppython3 -c "print('W'*250); print('MARK_LONG_DONE')"[52D[32mp[32my[32mt[32mh[32mo[32mn[32m3[39m[4C[33m"[33mp[33mr[33mi[33mn[33mt[33m([33m'[33mW[33m'[33m*[33m2[33m5[33m0[33m)[33m;[33m [33mp[33mr[33mi[33mn[33mt[33m([33m'[33mM[33mA[33mR[33mK[33m_[33mL[33mO[33mN[33mG[33m_[33mD[33mO[33mN[33mE[33m'[33m)[33m"[39m[?1l>[?25l[?2004l
+
+[A[0m[27m[24m[J[0m[49m[27m[24m[39m❯[0m[49m[39m[27m[24m [32mpython3[39m -c [33m"print('W'*250); print('MARK_LONG_DONE')"[39m[K[?25h
+
+]2;python3 -c "print('W'*250); print('MARK_LONG_DONE')"]1;python3WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+MARK_LONG_DONE
+[1m[7m%[27m[1m[0m                                                                                                                                                                                                       
+ 
+]2;hermes@node-1:~/hermes_space/hermeslink]1;..ce/hermeslink]7;file://node-1/home/user/hermes_space/hermeslink\
+[0m[27m[24m[J[0m[49m[39m
+[A[0m[49m[39m[0m[49m[39m[0m[49m [0m[49m[39m [1m[39m~[0m[49m[39m/hermes_space/[1m[39mhermeslink[0m[49m[39m[0m[49m[39m[0m[49m [0m[49m[39m[39mon [0m[49m[39m[0m[49m[39m [39m master [39m!3 [39m?2[0m[49m[39m[0m[49m[30m[0m[30m[49m[39m                                                                                                                                         [0m[49m[39m[39mat [0m[49m[39m 02:01:32[0m[49m[39m[0m[49m[39m[0m[49m[39m
+[0m[49m[39m❯[0m[49m[39m[0m[49m[30m[0m[30m[49m[39m [0m[49m[39m[K[?1h=[?2004hlls --color=always /usr | head -2[32D[32ml[32ms[39m[16C[4m/[4mu[4ms[4mr[24m[3C[32mh[32me[32ma[32md[39m[3C[?1l>[?25l[?2004l
+
+[A[0m[27m[24m[J[0m[49m[27m[24m[39m❯[0m[49m[39m[27m[24m [32mls[39m --color=always [4m/usr[24m | [32mhead[39m -2[K[?25h
+
+]2;ls --color=tty --color=always /usr | head -2]1;ls[0m[01;34mbin[0m
+[01;34mgames[0m
+[1m[7m%[27m[1m[0m                                                                                                                                                                                                       
+ 
+]2;hermes@node-1:~/hermes_space/hermeslink]1;..ce/hermeslink]7;file://node-1/home/user/hermes_space/hermeslink\
+[0m[27m[24m[J[0m[49m[39m
+[A[0m[49m[39m[0m[49m[39m[0m[49m [0m[49m[39m [1m[39m~[0m[49m[39m/hermes_space/[1m[39mhermeslink[0m[49m[39m[0m[49m[39m[0m[49m [0m[49m[39m[39mon [0m[49m[39m[0m[49m[39m [39m master [39m!3 [39m?2[0m[49m[39m[0m[49m[30m[0m[30m[49m[39m                                                                                                                                         [0m[49m[39m[39mat [0m[49m[39m 02:01:35[0m[49m[39m[0m[49m[39m[0m[49m[39m
+[0m[49m[39m❯[0m[49m[39m[0m[49m[30m[0m[30m[49m[39m [0m[49m[39m[K[?1h=[?2004heexit[32me[32mx[32mi[32mt[39m[?1l>[?25l[?2004l
+
+[A[0m[27m[24m[J[0m[49m[27m[24m[39m❯[0m[49m[39m[27m[24m [32mexit[39m[K[?25h
+
+]2;exit]1;exit

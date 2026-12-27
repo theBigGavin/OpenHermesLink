@@ -1,0 +1,50 @@
+name: hermeslink-platform
+label: HermesLink
+kind: platform
+version: 0.7.113
+description: >
+  HermesLink platform adapter for Hermes Agent.
+  Channel-first: this node dials OUT over WebSocket to the self-hosted HermesLink
+  gateway and holds one multiplexed link for every profile. No inbound port, no
+  firewall change, no NAT hole. Inbound gateway frames are dispatched through the
+  normal platform pipeline, so streaming replies, tool approvals, media and slash
+  commands behave exactly as they do on Telegram. Also publishes this node's mini-app
+  manifest (see the hermeslink-miniapp skill) over the same link.
+
+  Each profile is one long-lived chat with its own history — (node, profile) is a
+  contact, not a transient session. Hermes version differences are absorbed inside
+  this adapter rather than exposed to the gateway.
+
+author: Gavin / HermesLink project
+
+requires_env:
+  - name: HERMESLINK_SERVER
+    description: "Gateway base URL, e.g. wss://<public-ip>:50191 (nodes use the direct IP; never the CF tunnel)"
+    prompt: "HermesLink gateway URL"
+    password: false
+  - name: HERMESLINK_TOKEN
+    description: "Shared secret this node uses to authenticate to the gateway"
+    prompt: "HermesLink token"
+    password: true
+
+optional_env:
+  - name: HERMESLINK_NODE
+    description: "Stable node id (default: hostname). Must be unique across the swarm."
+    prompt: "Node id (or empty for hostname)"
+    password: false
+  - name: HERMESLINK_HOME_PROFILE
+    description: "Default profile for cron / notification delivery"
+    prompt: "Home profile (or empty)"
+    password: false
+  - name: HERMESLINK_RECONNECT_BACKOFF
+    description: "Comma-separated reconnect ladder in seconds (default: 2,5,10,30,60)"
+    prompt: "Reconnect backoff (or empty)"
+    password: false
+  - name: HERMESLINK_ALLOWED_USERS
+    description: "Comma-separated user ids allowed to message this node"
+    prompt: "Allowed users (comma-separated)"
+    password: false
+  - name: HERMESLINK_ALLOW_ALL_USERS
+    description: "Allow any sender (dev only — disables allowlist)"
+    prompt: "Allow all users? (true/false)"
+    password: false

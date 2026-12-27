@@ -1,0 +1,11 @@
+{
+  "node": "m1",
+  "op": "models",
+  "providers": {
+    "claude": [
+      "opus",
+      "sonnet"
+    ]
+  },
+  "typing": false
+}

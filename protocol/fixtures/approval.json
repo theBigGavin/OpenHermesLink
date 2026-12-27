@@ -1,0 +1,23 @@
+{
+  "at": "2026-10-30T09:14:00Z",
+  "direction": "node",
+  "kind": "approval",
+  "meta": {
+    "options": [
+      {
+        "id": "yes",
+        "label": "允许"
+      },
+      {
+        "id": "no",
+        "label": "拒绝"
+      }
+    ],
+    "session_key": "s-9"
+  },
+  "node": "m1",
+  "op": "approval",
+  "profile": "owner",
+  "seq": 27603,
+  "text": "允许执行 rm -rf build？"
+}

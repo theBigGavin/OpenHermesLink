@@ -1,0 +1,66 @@
+{
+  "id": "IT-2026-11-12-MAC-PARITY",
+  "title": "Mac 特性追平 Android，两端重新同号",
+  "goal": "owner 2026-11-11 定：专门一个迭代让 macOS 追上 Android，收尾两端同号发版；此后每个迭代必须保持多端特性对齐（由 M-0 的门禁强制，不靠自律）。",
+  "rule": "多端特性对齐：docs/FEATURES.tsv 是唯一真源；新特性落地时 android/mac 两列必须都有代码锚点，或有 owner 签的 waiver（理由 + 日期）。check_feature_parity 红 → ship 拒登记、patrol FAIL。",
+  "start_after": "IT-2026-11-08-DECISIONS 关闭（T-18 判绿、0.7.92 部署一致）",
+  "baseline": {
+    "android": "0.7.92 (408)",
+    "macos": "0.7.26 (329)，11-01 之后 macos/ 136 次提交未发"
+  },
+  "gap_scan_2026_11_11": {
+    "method": "关键词 git grep 文件数（粗筛，不是结论；M-0 逐项核成登记表）",
+    "android_only": ["会话详情页/附件四桶", "资料页 ProfileSnapshot", "决策面板（mac 仅协议层 1 处）", "调试 HUD / 诊断报告上报", "小程序多会话浮窗", "增量补丁 bspatch（mac 走 dmg，可能 waiver）"],
+    "thin_on_mac": ["SSH 主机/密钥（7 vs 1）", "VNC（8 vs 2）", "维护面板/取证（10 vs 2）"]
+  },
+  "stories": [
+    {
+      "id": "M-0", "lane": "ops-product", "judge": "qa（独立会话）", "kind": "治理基础设施",
+      "title": "特性登记表 + 对齐门禁：FEATURES.tsv（特性 / android 锚点 / mac 锚点 / waiver）+ tools/check_feature_parity.py，接入 ship 与 patrol",
+      "reading": "先红：当前仓库跑出缺口清单 ≥1 且 exit≠0；锚点符号必须在代码里真实存在（删一个锚点即红）；ship 在门禁红时拒登记；waiver 行无日期/理由即红",
+      "status": "pending"
+    },
+    {
+      "id": "M-1", "lane": "mac", "judge": "qa（独立会话）", "kind": "产品",
+      "title": "会话详情页（身份/状态/动作/附件四桶 + 分页）复用网关已有 API，与 Android S1–S4 同字段同判据",
+      "reading": "gw chat_detail_test 不改即绿；mac selftest 断言同一会话四桶计数 == Android 实测；771dp 等价宽并排读数逐项差 ≤2",
+      "status": "pending"
+    },
+    {
+      "id": "M-2", "lane": "mac", "judge": "qa（独立会话）", "kind": "产品",
+      "title": "决策面板 + 审批卡对齐：(node, profile, card_id) 身份键、resolve 回传、跨端已决同步",
+      "reading": "device_card_regression 双端同轮绿；同一张卡在 Android 决、mac 1s 内转已决且不重复显示",
+      "status": "pending"
+    },
+    {
+      "id": "M-3", "lane": "mac", "judge": "qa（独立会话）", "kind": "产品",
+      "title": "资料页 + 诊断上报/调试 HUD（客户端问题能自采诊断）",
+      "reading": "mac 一键上报后网关落一条诊断记录，字段集 == Android 上报字段集",
+      "status": "pending"
+    },
+    {
+      "id": "M-4", "lane": "mac", "judge": "qa + owner 主观验收", "kind": "产品 + 发版",
+      "title": "小程序多会话（整页 + 浮窗两形态，我方设计选择（未获 owner 明示，见 #222））",
+      "reading": "check_feature_parity 全绿（含 waiver）；check_version_parity 0 项不一致；两端同 VERSION/BUILD 发布，sha256 与 /api/v1/app-version 一致；收尾 E2E 只跑一次",
+      "status": "pending"
+    },
+    {
+      "id": "M-5", "lane": "mac", "judge": "qa（独立会话）", "kind": "产品",
+      "title": "维护面板对齐 Android MaintenanceDashboards",
+      "reading": "check_feature_parity 的 maintenance_dash 行扣 waiver 后 PASS（锚点为真符号）；m1 swift test 绿；mac 维护面板读数（电池/存储/取证）与 Android 同批同字段",
+      "status": "pending"
+    },
+    {
+      "id": "M-6", "lane": "mac", "judge": "qa（独立会话）", "kind": "产品",
+      "title": "VNC 直连路由对齐 Android VncDirectRoute",
+      "reading": "check_feature_parity 的 vnc 行扣 waiver 后 PASS（锚点为真符号）；m1 swift test 绿；直连择优（探针后选 direct/wss）与 Android 同判据，退回落同源链路",
+      "status": "pending"
+    },
+    {
+      "id": "R-5", "lane": "ops-product", "judge": "qa + owner 主观验收", "kind": "发版收尾",
+      "title": "追平收尾：撤两处 waiver + 两端同号发版",
+      "reading": "check_feature_parity 真表全绿（无 waiver）；check_version_parity 0 项不一致（两处版本 waiver 撤除）；两端同 VERSION/BUILD 发布，sha256 与 /api/v1/app-version 一致",
+      "status": "pending"
+    }
+  ]
+}

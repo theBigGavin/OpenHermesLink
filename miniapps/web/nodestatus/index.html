@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>节点状态</title>
+<!--
+  节点状态 —— 我们自己小程序框架的第一个应用（WebView + hermeslink.js）。
+
+  之前这一屏是 Lynx 原生渲染的：为了它要在四个端各带一个引擎（Android 打包 8MB、iOS/macOS/
+  Windows/Linux 没有），而它要显示的数据就是一个 HTTP 接口。现在换成一个 HTML 文件：五端同一份、
+  体积不到 4KB、由网关直接下发。
+
+  数据走宿主注入的 `window.hermeslink.request('/api/v1/nodes')`（宿主带设备凭据，页面不碰 token）。
+  在普通浏览器里打开时没有 SDK，就退化成一句提示 —— 不假装能用。
+-->
+<style>
+  :root {
+    --bg: #0b0f14; --fg: #e6edf3; --dim: #8b949e; --card: #151b23; --line: #232b35;
+    --on: #3fb950; --off: #6e7681; --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+    background: var(--bg); color: var(--fg);
+    font: 15px/1.45 -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+  h1 { font-size: 20px; font-weight: 650; margin: 0; letter-spacing: .2px; }
+  .summary { font-size: 13px; color: var(--dim); }
+  .stamp { margin-left: auto; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .card--off { opacity: .62; }
+  .top { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--off); flex: none; }
+  .dot--on { background: var(--on); box-shadow: 0 0 0 3px rgba(63,185,80,.15); }
+  .name { font-weight: 600; font-size: 15px; }
+  .badge {
+    margin-left: auto; font-size: 11px; color: var(--dim);
+    border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px;
+  }
+  .meta { font-size: 12px; color: var(--dim); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .err { color: #f85149; }
+  footer { margin-top: 16px; font-size: 11px; color: var(--dim); text-align: center; }
+  .skeleton { height: 62px; border-radius: 12px; background: linear-gradient(90deg,#151b23,#1b232d,#151b23); background-size: 200% 100%; animation: s 1.2s infinite; }
+  @keyframes s { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f6f8fa; --fg:#1f2328; --dim:#656d76; --card:#fff; --line:#d0d7de; --on:#1a7f37; --off:#8c959f; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>节点状态</h1>
+  <span class="summary" id="summary">读取中…</span>
+  <span class="stamp" id="stamp"></span>
+</header>
+<div class="list" id="list"><div class="skeleton"></div><div class="skeleton"></div></div>
+<footer>网页渲染 · HermesLink 小程序</footer>
+
+<script>
+(function () {
+  var list = document.getElementById('list');
+  var summary = document.getElementById('summary');
+  var stamp = document.getElementById('stamp');
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function ago(iso) {
+    if (!iso) return '';
+    var t = Date.parse(iso);
+    if (isNaN(t)) return iso;
+    var s = Math.max(0, Math.round((Date.now() - t) / 1000));
+    if (s < 60) return s + ' 秒前';
+    if (s < 3600) return Math.round(s / 60) + ' 分钟前';
+    if (s < 86400) return Math.round(s / 3600) + ' 小时前';
+    return Math.round(s / 86400) + ' 天前';
+  }
+
+  function render(nodes) {
+    var online = nodes.filter(function (n) { return n.online; }).length;
+    summary.textContent = online + '/' + nodes.length + ' 在线';
+    stamp.textContent = new Date().toLocaleTimeString();
+    list.textContent = '';
+    if (!nodes.length) {
+      list.appendChild(el('div', 'card meta', '还没有节点接入'));
+      return;
+    }
+    nodes.sort(function (a, b) { return (b.online ? 1 : 0) - (a.online ? 1 : 0) ||
+                                        String(a.node_id).localeCompare(String(b.node_id)); });
+    nodes.forEach(function (n) {
+      var card = el('div', 'card' + (n.online ? '' : ' card--off'));
+      var top = el('div', 'top');
+      top.appendChild(el('span', 'dot' + (n.online ? ' dot--on' : '')));
+      top.appendChild(el('span', 'name', n.node_id || '未命名节点'));
+      var profiles = (n.profiles || []).length;
+      top.appendChild(el('span', 'badge', profiles + ' 会话'));
+      card.appendChild(top);
+      card.appendChild(el('div', 'meta', n.agent_version || '版本未知'));
+      card.appendChild(el('div', 'meta', n.online ? ('在线 · ' + ago(n.last_seen)) : ('离线 · 最后见 ' + ago(n.last_seen))));
+      list.appendChild(card);
+    });
+  }
+
+  function fail(msg) {
+    summary.textContent = '读取失败';
+    list.textContent = '';
+    var box = el('div', 'card');
+    box.appendChild(el('div', 'meta err', msg));
+    box.appendChild(el('div', 'meta', '在 App 内打开时才有数据：页面通过宿主拿凭据，自身不接触 token。'));
+    list.appendChild(box);
+  }
+
+  function boot() {
+    if (!window.hermeslink || typeof window.hermeslink.request !== 'function') {
+      fail('这个页面要在 HermesLink 应用里打开');
+      return;
+    }
+    window.hermeslink.request('/api/v1/nodes').then(function (r) {
+      var body = typeof r === 'string' ? JSON.parse(r) : r;
+      if (body && body.body) body = typeof body.body === 'string' ? JSON.parse(body.body) : body.body;
+      render((body && body.nodes) || []);
+    }).catch(function (e) {
+      fail('请求 /api/v1/nodes 失败：' + (e && e.message ? e.message : e));
+    });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) boot();
+  });
+  boot();
+})();
+</script>
+</body>
+</html>

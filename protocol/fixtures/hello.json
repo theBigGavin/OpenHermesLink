@@ -1,0 +1,11 @@
+{
+  "agent_version": "0.7.0+9ab1b7e2",
+  "instance": "i-1",
+  "node": "m1",
+  "op": "hello",
+  "profiles": [
+    "owner"
+  ],
+  "protocol": 3,
+  "since_seq": 27586
+}

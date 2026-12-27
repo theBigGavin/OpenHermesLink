@@ -1,0 +1,21 @@
+{
+  "AppChrome.kt": 1,
+  "ApprovalCards.kt": 22,
+  "ChatScreen.kt": 9,
+  "ContactsScreen.kt": 9,
+  "DebugHud.kt": 8,
+  "ImageViewer.kt": 2,
+  "MainActivity.kt": 1,
+  "MarkdownUi.kt": 13,
+  "MiniAppFloat.kt": 1,
+  "MiniAppGrid.kt": 7,
+  "MiniAppPet.kt": 1,
+  "MiniApps.kt": 7,
+  "SearchScreen.kt": 1,
+  "SettingsScreen.kt": 5,
+  "TerminalScreen.kt": 9,
+  "TextPreview.kt": 5,
+  "ui/Components.kt": 1,
+  "ui/OutboxBubble.kt": 3,
+  "ui/QuoteHeader.kt": 2
+}

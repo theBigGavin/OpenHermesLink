@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 仅 debug 构建：给「文本附件预览」一个可以在模拟器上直接渲染的入口。
+     没有它就只能靠真会话里挂一个附件来截图，而往真实会话里发东西是有代价的。
+     这个源集不会进 release 包。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".TextPreviewHarness"
+            android:exported="true"
+            android:label="TextPreviewHarness" />
+        <activity
+            android:name=".PerfHarness"
+            android:exported="true"
+            android:label="PerfHarness" />
+    </application>
+</manifest>

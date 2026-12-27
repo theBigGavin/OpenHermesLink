@@ -1,0 +1,172 @@
+{
+  "version": 2,
+  "note": "三端共用（M-427）：Android shared/src/main/kotlin/cd/hermes/hermeslink/Markdown.kt、macOS macos/Sources/HermesLink/Markdown.swift、网关 gw/hermeslink_gateway/markdown.py。同一份输入，三端必须产出逐字段相等的解析结构——不是『该构件渲染成立』，而是『结构完全一致』。每端读同一份 parse 期望并逐字段比对，任一字段不等即红并点名**首个分歧点**。两端各自等于同一份期望 ⇒ 两端彼此相等。改动夹具必须说明是『补构件』还是『改口径』；不许为过判据改期望值。",
+  "schema": {
+    "parse": {
+      "blocks": "聚合后的块列表，顺序敏感。连续同类列表项合并成一个块（与 Android Markdown.kt 的 MdBlock 模型一致）。块：heading{level,text} / paragraph{text} / bullet{items[]} / ordered{items[]} / task{items[{text,done}]} / quote{text} / code{lang,text} / table{header[],rows[][],column_units[],column_widths[]} / image{alt,url} / rule。",
+      "spans": "仅 kind=inline：整段文本的行内 run 列表（顺序敏感），每项 {text, styles[]}，styles ⊆ bold/italic/code/strike，链接另带 link（href）。",
+      "column_units": "每列宽度单位 = 全表（表头+所有行）该列最长单元格的 UTF-16 码元数，码元 > 0x2E80（CJK/全角）记 2，其余记 1。",
+      "column_widths": "每列宽 = clamp(units × 6.2, 56, 260)，以一位小数表达（如 \"56.0\"/\"68.2\"/\"260.0\"）。三端口径同值。"
+    }
+  },
+  "constructs": [
+    {
+      "id": "bold",
+      "name": "粗体",
+      "kind": "inline",
+      "input": "普通 **加粗** 文字",
+      "expect": { "parse": {
+        "blocks": [ { "type": "paragraph", "text": "普通 **加粗** 文字" } ],
+        "spans": [ { "text": "普通 ", "styles": [] }, { "text": "加粗", "styles": [ "bold" ] }, { "text": " 文字", "styles": [] } ]
+      } }
+    },
+    {
+      "id": "italic",
+      "name": "斜体",
+      "kind": "inline",
+      "input": "普通 *斜体* 文字",
+      "expect": { "parse": {
+        "blocks": [ { "type": "paragraph", "text": "普通 *斜体* 文字" } ],
+        "spans": [ { "text": "普通 ", "styles": [] }, { "text": "斜体", "styles": [ "italic" ] }, { "text": " 文字", "styles": [] } ]
+      } }
+    },
+    {
+      "id": "heading",
+      "name": "标题",
+      "kind": "block",
+      "input": "## 二级标题",
+      "expect": { "parse": {
+        "blocks": [ { "type": "heading", "level": 2, "text": "二级标题" } ]
+      } }
+    },
+    {
+      "id": "unordered",
+      "name": "无序列表",
+      "kind": "block",
+      "input": "- 苹果\n- 香蕉",
+      "expect": { "parse": {
+        "blocks": [ { "type": "bullet", "items": [ "苹果", "香蕉" ] } ]
+      } }
+    },
+    {
+      "id": "ordered",
+      "name": "有序列表",
+      "kind": "block",
+      "input": "1. 第一项\n2. 第二项",
+      "expect": { "parse": {
+        "blocks": [ { "type": "ordered", "items": [ "第一项", "第二项" ] } ]
+      } }
+    },
+    {
+      "id": "task",
+      "name": "任务列表",
+      "kind": "block",
+      "input": "- [x] 已完成项\n- [ ] 未完成项",
+      "expect": { "parse": {
+        "blocks": [ { "type": "task", "items": [ { "text": "已完成项", "done": true }, { "text": "未完成项", "done": false } ] } ]
+      } }
+    },
+    {
+      "id": "task_mixed",
+      "name": "混合任务列表（普通项在勾选项之间）",
+      "kind": "block",
+      "input": "- [x] 已完成\n- 普通条目\n- [ ] 待办",
+      "expect": { "parse": {
+        "blocks": [ { "type": "task", "items": [ { "text": "已完成", "done": true }, { "text": "待办", "done": false }, { "text": "普通条目", "done": false } ] } ]
+      } }
+    },
+    {
+      "id": "quote",
+      "name": "引用",
+      "kind": "block",
+      "input": "> 引用第一行\n> 引用第二行",
+      "expect": { "parse": {
+        "blocks": [ { "type": "quote", "text": "引用第一行\n引用第二行" } ]
+      } }
+    },
+    {
+      "id": "paragraph_multiline",
+      "name": "多行段落（行以空格拼接）",
+      "kind": "block",
+      "input": "第一行\n第二行",
+      "expect": { "parse": {
+        "blocks": [ { "type": "paragraph", "text": "第一行 第二行" } ]
+      } }
+    },
+    {
+      "id": "inline_code",
+      "name": "行内代码",
+      "kind": "inline",
+      "input": "运行 `make build` 即可",
+      "expect": { "parse": {
+        "blocks": [ { "type": "paragraph", "text": "运行 `make build` 即可" } ],
+        "spans": [ { "text": "运行 ", "styles": [] }, { "text": "make build", "styles": [ "code" ] }, { "text": " 即可", "styles": [] } ]
+      } }
+    },
+    {
+      "id": "fence",
+      "name": "围栏代码",
+      "kind": "block",
+      "input": "```bash\nls -la\n```",
+      "expect": { "parse": {
+        "blocks": [ { "type": "code", "lang": "bash", "text": "ls -la" } ]
+      } }
+    },
+    {
+      "id": "table",
+      "name": "表格",
+      "kind": "block",
+      "input": "| 指标 | 值 |\n| --- | --- |\n| 企业 | 142 |",
+      "expect": { "parse": {
+        "blocks": [ { "type": "table", "header": [ "指标", "值" ], "rows": [ [ "企业", "142" ] ], "column_units": [ 4, 3 ], "column_widths": [ "56.0", "56.0" ] } ]
+      } }
+    },
+    {
+      "id": "table_widths",
+      "name": "表格列宽（CJK + latin 混排，一列触下限）",
+      "kind": "block",
+      "input": "| 指标 | 真源 |\n| --- | --- |\n| 请求数 | device_list |\n| 错误率 | 0.0% |",
+      "expect": { "parse": {
+        "blocks": [ { "type": "table", "header": [ "指标", "真源" ], "rows": [ [ "请求数", "device_list" ], [ "错误率", "0.0%" ] ], "column_units": [ 6, 11 ], "column_widths": [ "56.0", "68.2" ] } ]
+      } }
+    },
+    {
+      "id": "table_clamp",
+      "name": "表格列宽（触上钳位 260 / 下钳位 56）",
+      "kind": "block",
+      "input": "| k | h |\n| --- | --- |\n| xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | 中 |",
+      "expect": { "parse": {
+        "blocks": [ { "type": "table", "header": [ "k", "h" ], "rows": [ [ "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "中" ] ], "column_units": [ 50, 2 ], "column_widths": [ "260.0", "56.0" ] } ]
+      } }
+    },
+    {
+      "id": "image",
+      "name": "图片",
+      "kind": "block",
+      "input": "![架构图](https://gateway.example.com/m/abc.png)",
+      "expect": { "parse": {
+        "blocks": [ { "type": "image", "alt": "架构图", "url": "https://gateway.example.com/m/abc.png" } ]
+      } }
+    },
+    {
+      "id": "link",
+      "name": "链接",
+      "kind": "inline",
+      "input": "见 [文档](https://example.com/doc)",
+      "expect": { "parse": {
+        "blocks": [ { "type": "paragraph", "text": "见 [文档](https://example.com/doc)" } ],
+        "spans": [ { "text": "见 ", "styles": [] }, { "text": "文档", "styles": [], "link": "https://example.com/doc" } ]
+      } }
+    },
+    {
+      "id": "strike",
+      "name": "删除线",
+      "kind": "inline",
+      "input": "旧价 ~~99~~ 元",
+      "expect": { "parse": {
+        "blocks": [ { "type": "paragraph", "text": "旧价 ~~99~~ 元" } ],
+        "spans": [ { "text": "旧价 ", "styles": [] }, { "text": "99", "styles": [ "strike" ] }, { "text": " 元", "styles": [] } ]
+      } }
+    }
+  ]
+}

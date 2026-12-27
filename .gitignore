@@ -1,0 +1,121 @@
+# --- secrets: never commit, ever -------------------------------------------------
+# Tokens live in ~/.hermes/hermeslink-gw.env (outside this repo, mode 600). These
+# patterns exist so a copy made inside the tree can never be committed by accident.
+.env
+.env.*
+*.env
+!.env.example
+*.token
+*.pem
+*.key
+
+# --- python ---------------------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- runtime artifacts ----------------------------------------------------------
+*.log
+logs/
+pgdata/
+*.sqlite3
+*.db
+*.pid
+*.sock
+tmp/
+.cache/
+
+# --- js (WebView miniapps) ------------------------------------------------------
+node_modules/
+npm-debug.log*
+
+# --- android app (Kotlin, not started yet) --------------------------------------
+.gradle/
+build/
+local.properties
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+*.jks
+*.keystore
+*.jks
+hermeslink-release.jks
+
+# --- editor / OS ----------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# keep the artwork, ignore generated icon copies? no — icons must be committed
+
+# relayed media (never in the repo)
+media/
+
+# TLS material for the direct listener never goes in the repo
+*.pem
+!app/app/src/test/resources/gw_cert.pem
+
+# --- local state: DB dumps / ad-hoc purge artifacts (contain real conversation data) -------
+backups/
+dist-archive/
+
+# --- 构建产物与本机状态（不许进仓库） ---------------------------------------------
+macos/.build/
+macos/build/
+desktop/build/
+*.dmg
+*.apk
+*.apk.sha256
+*.xcarchive
+DerivedData/
+.DS_Store
+post-restart-verify*.log
+*.pid
+*.sock
+.gradle/
+local.properties
+
+# 门禁运行期追加的读数（dashboard 会读；不是源码，别每次跑测试都提交）
+gw/tests/gate_results.jsonl
+.hermes-gate-iteration
+
+# 治理仓公共件（device_gate_shell/devhost/target_registry 等）：设备门禁壳在**不注入
+# $HL_CHECK_DIR** 时按同目录回退读它们，于是会被复制进产品树 ops/checks/ 却长期不入库。
+# app/tools/release.sh 的脏树检查用 `git status --porcelain`（含未跟踪 `??`，不同于
+# release_preflight 的 `grep -v '^??'`）→ 这些壳一在磁盘上就 exit 6，卡死任何发版，且 tag
+# 会指错提交。它们是治理仓的件、不该进产品仓的版本历史，故忽略（文件仍留在磁盘上）。
+ops/checks/devhost.sh
+ops/checks/device_busy.sh
+ops/checks/device_gate_shell.sh
+ops/checks/target_liveness.sh
+ops/checks/target_registry.sh
+ops/checks/zte_target_guard.sh
+
+# --- 节点管理配置：真实值只在本机（~/.hermes_space/node-access.json），仓库只放样例 ---
+node-access.json
+
+# Kotlin 2.x 的构建期缓存（gradle 在 app/ 下生成，不该进仓库）
+app/.kotlin/
+.kotlin/
+
+# 截图/录像等对外素材（生成物，不入库）
+stills/
