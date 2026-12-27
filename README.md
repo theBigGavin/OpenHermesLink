@@ -39,6 +39,9 @@ Android / macOS  ──WebSocket──▶  gateway (127.0.0.1:8890)  ◀──�
    (`HERMESLINK_SERVER`, `HERMESLINK_TOKEN`).
 3. Pair the Android app (or build the macOS app) — your profiles show up as chats.
 
+👉 Step-by-step commands, token handling and expected readings:
+**[`docs/QUICKSTART.md`](docs/QUICKSTART.md)** — one-command gateway + plugin install.
+
 ## Repository layout
 
 ```
