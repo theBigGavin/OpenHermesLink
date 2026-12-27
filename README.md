@@ -12,6 +12,8 @@ Hermes Agent nodes you already run. Your data never leaves your own server.
 > port, no firewall change and no NAT hole. Tokens stay in the Android Keystore. Nothing
 > is reachable from outside unless you publish it.
 
+![Android client — chat](docs/screenshots/adaptive-expanded-chat.png)
+
 ## What's in the box
 
 | Piece | What it does |
