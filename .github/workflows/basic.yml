@@ -1,0 +1,24 @@
+name: basic
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  protocol-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: pip install aiohttp asyncpg
+      - name: Protocol parity (single source of truth)
+        run: python3 tools/check_protocol_parity.py
+      - name: Gateway pure-function unit tests (no device)
+        run: |
+          for t in gw/tests/handoff_signal_test.py gw/tests/markdown_blocks_test.py; do
+            echo "== $t"; python3 "$t" || exit 1
+          done

@@ -1,0 +1,30 @@
+# OpenHermesLink — one-command local gateway + Postgres.
+#   docker compose up -d
+# Gateway binds 127.0.0.1:8890 (loopback only). Tokens are generated on first start
+# into the ./gw-env volume; the file is never committed.
+services:
+  pg:
+    image: postgres:14
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hermeslink
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env first}
+      POSTGRES_DB: hermeslink
+    ports:
+      - "127.0.0.1:15433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  gateway:
+    build: ./gw
+    restart: unless-stopped
+    depends_on:
+      - pg
+    environment:
+      HERMESLINK_DB_URL: postgresql://hermeslink:${POSTGRES_PASSWORD}@pg:5432/hermeslink
+    ports:
+      - "127.0.0.1:8890:8890"
+    volumes:
+      - gwenv:/root/.hermes
+volumes:
+  pgdata:
+  gwenv:
